@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Globe, User, LogOut, ChevronRight, Car } from 'lucide-react';
+import { User, LogOut, ChevronRight, Car, Home, Calendar, CreditCard } from 'lucide-react';
 
 const Header = () => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [userName, setUserName] = useState('User');
   const [userPhoto, setUserPhoto] = useState(null);
   const location = useLocation();
@@ -54,12 +55,9 @@ const Header = () => {
       <header className="header">
         <div className="header-inner">
           <div className="header-logo">
-            <Car size={24} color="var(--accent-yellow)" style={{ marginRight: '0.5rem' }} /> CALRIDE
+            <Car size={24} color="gray" style={{ marginRight: '0.5rem' }} /> CALRIDE
           </div>
           <div className="header-right">
-            <div className="lang-selector">
-              <Globe size={16} /> EN
-            </div>
             <div className="user-profile-container" style={{ position: 'relative' }}>
               <div 
                 className="user-profile" 
@@ -91,18 +89,30 @@ const Header = () => {
       </header>
       <nav className="nav-tabs">
         <div className="nav-inner">
-          <NavLink to="/bookings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-            Bookings
-          </NavLink>
-          <NavLink to="/profile" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-            Profile
-          </NavLink>
+            <NavLink 
+              to="/bookings"
+              className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+            >
+              Bookings
+            </NavLink>
+            <NavLink 
+              to="/vehicles"
+              className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+            >
+              Fleet
+            </NavLink>
+            <NavLink 
+              to="/profile"
+              className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+            >
+              Profile
+            </NavLink>
           <NavLink to="/billing" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             Billing
           </NavLink>
-          <div className="nav-item">
+          <NavLink to="/onemile" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             <div className="onemile"><span className="one">one</span><span className="mile">mile</span></div>
-          </div>
+          </NavLink>
         </div>
       </nav>
     </>

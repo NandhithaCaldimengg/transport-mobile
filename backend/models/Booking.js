@@ -24,6 +24,18 @@ const bookingSchema = new mongoose.Schema({
     enum: ['upcoming', 'completed', 'canceled'],
     default: 'upcoming'
   },
+  vehicleType: {
+    type: String,
+    default: 'Cab'
+  },
+  price: {
+    type: Number,
+    default: 0
+  },
+  paymentMethod: {
+    type: String,
+    default: 'Cash to Driver'
+  },
   date: {
     type: Date,
     required: true,
