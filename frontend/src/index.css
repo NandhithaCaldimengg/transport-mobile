@@ -1,12 +1,24 @@
 :root {
   --bg-dark: #000000;
   --bg-light: #f8f9fa;
+  --card-bg: #ffffff;
   --text-dark: #212529;
   --text-muted: #6c757d;
   --text-light: #ffffff;
   --accent-yellow: #ffc107;
   --border-color: #dee2e6;
   --hover-bg: #e9ecef;
+}
+
+body.dark-mode {
+  --bg-light: #121212;
+  --card-bg: #1e1e1e;
+  --text-dark: #ffffff;
+  --text-muted: #a0aec0;
+  --border-color: #2d3748;
+  --hover-bg: #2d3748;
+  background-color: var(--bg-light) !important;
+  color: var(--text-dark) !important;
 }
 
 * {
@@ -19,6 +31,13 @@
 body {
   background-color: var(--bg-light);
   color: var(--text-dark);
+  transition: background-color 0.3s, color 0.3s;
+}
+
+@keyframes scanner {
+  0%   { top: 2px; }
+  50%  { top: calc(100% - 4px); }
+  100% { top: 2px; }
 }
 
 a {
@@ -31,80 +50,71 @@ ul {
 }
 
 .header {
-  background-color: var(--bg-dark);
-  color: var(--text-light);
+  background-color: var(--card-bg);
+  color: var(--text-dark);
+  border-bottom: 1px solid var(--border-color);
+  position: sticky;
+  top: 0;
+  z-index: 100;
 }
 
 .header-inner {
-  max-width: 1200px;
+  max-width: 1400px;
   margin: 0 auto;
-  padding: 1rem 2rem;
+  padding: 0 2rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
   width: 100%;
+  height: 60px;
 }
 
 .header-logo {
   display: flex;
   align-items: center;
-  font-size: 1.5rem;
+  font-size: 1.4rem;
   font-weight: bold;
+  flex-shrink: 0;
 }
 
-.header-logo span {
-  color: var(--accent-yellow);
-  margin-right: 0.5rem;
+.header-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1;
+  justify-content: center;
 }
 
 .header-right {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
-}
-
-.lang-selector {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.9rem;
-}
-
-.user-profile {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: white;
-  color: black;
-  padding: 0.25rem 0.75rem;
-  border-radius: 20px;
-  font-weight: 500;
-}
-
-.nav-tabs {
-  background: white;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.nav-inner {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 2rem;
-  display: flex;
-  gap: 2rem;
-  width: 100%;
+  gap: 1rem;
+  flex-shrink: 0;
 }
 
 .nav-item {
-  padding: 1rem 0;
+  padding: 0 0.85rem;
+  height: 60px;
+  display: flex;
+  align-items: center;
   font-weight: 500;
+  font-size: 0.88rem;
   color: var(--text-muted);
   cursor: pointer;
+  border-bottom: 2px solid transparent;
+  gap: 0.4rem;
+  transition: color 0.15s;
+  white-space: nowrap;
+}
+
+.nav-item:hover {
+  color: var(--text-dark);
 }
 
 .nav-item.active {
   color: var(--text-dark);
-  border-bottom: 2px solid var(--text-dark);
+  border-bottom: 2px solid var(--accent-yellow);
+  font-weight: 600;
 }
 
 .nav-item .onemile {
@@ -117,10 +127,26 @@ ul {
   color: var(--accent-yellow);
 }
 
+.nav-item.active .onemile span.one,
+.nav-item.active .onemile span.mile {
+  /* keep their colours when active */
+}
+
+.user-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-dark);
+  font-weight: 500;
+  font-size: 0.88rem;
+  cursor: pointer;
+  padding: 0.25rem 0;
+}
+
 .page-container {
-  max-width: 1200px;
-  margin: 2rem auto;
-  padding: 0 2rem;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
 }
 
 /* Bookings Tabs */
@@ -481,7 +507,7 @@ ul {
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  background: white;
+  background: var(--card-bg);
   border-radius: 8px;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
   min-width: 200px;
@@ -500,7 +526,7 @@ ul {
   color: var(--text-dark);
 }
 .dropdown-item:hover {
-  background: var(--bg-light);
+  background: var(--hover-bg);
 }
 .dropdown-item .item-left {
   display: flex;
@@ -513,7 +539,7 @@ ul {
 
 /* --- Landing Page Styles --- */
 .landing-page {
-  background-color: white;
+  background-color: var(--bg-light);
   min-height: 100vh;
 }
 
@@ -590,7 +616,7 @@ ul {
 }
 
 .booking-widget {
-  background: white;
+  background: var(--card-bg);
   border-radius: 12px;
   box-shadow: 0 4px 20px rgba(0,0,0,0.05);
   overflow: hidden;
@@ -819,3 +845,98 @@ ul {
 .modal-close:hover {
   color: var(--text-dark);
 }
+
+/* Auto-scroll animation for vehicles */
+.auto-scroll-container {
+  display: flex;
+  overflow: hidden;
+  padding-bottom: 1rem;
+  width: 100%;
+}
+
+.auto-scroll-track {
+  display: flex;
+  gap: 1.5rem;
+  animation: scroll-left 25s linear infinite;
+  width: max-content;
+}
+
+.auto-scroll-container:hover .auto-scroll-track {
+  animation-play-state: paused;
+}
+
+@keyframes scroll-left {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(calc(-50% - 0.75rem)); }
+}
+
+/* Global Dark Mode Helper Overrides */
+body.dark-mode div[style*="background: 'white'"],
+body.dark-mode div[style*="background: white"],
+body.dark-mode div[style*="background-color: 'white'"],
+body.dark-mode div[style*="background-color: white"],
+body.dark-mode .card,
+body.dark-mode .booking-widget,
+body.dark-mode select,
+body.dark-mode textarea,
+body.dark-mode input,
+body.dark-mode .profile-dropdown {
+  background-color: var(--card-bg) !important;
+  color: var(--text-dark) !important;
+  border-color: var(--border-color) !important;
+}
+
+body.dark-mode .dropdown-item {
+  color: var(--text-dark) !important;
+}
+
+body.dark-mode .dropdown-item svg {
+  stroke: var(--text-dark) !important;
+}
+
+body.dark-mode .dropdown-item:hover {
+  background-color: var(--hover-bg) !important;
+}
+
+body.dark-mode .header-right svg {
+  stroke: var(--text-dark) !important;
+}
+
+body.dark-mode h1,
+body.dark-mode h2,
+body.dark-mode h3,
+body.dark-mode h4,
+body.dark-mode h5,
+body.dark-mode h6,
+body.dark-mode p,
+body.dark-mode span,
+body.dark-mode label,
+body.dark-mode li,
+body.dark-mode a {
+  color: var(--text-dark) !important;
+}
+
+body.dark-mode .landing-nav a {
+  color: white !important; /* Keep header nav text white on dark header */
+}
+
+body.dark-mode button[style*="background: 'white'"],
+body.dark-mode button[style*="background: white"] {
+  background-color: var(--card-bg) !important;
+  color: var(--text-dark) !important;
+}
+
+@keyframes pulseTooltip {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-6px); }
+}
+
+@keyframes pulseHighlight {
+  0% { outline-color: #fbbf24; box-shadow: 0 0 10px #fbbf24; }
+  100% { outline-color: #f59e0b; box-shadow: 0 0 25px #f59e0b, 0 0 10px #f59e0b; }
+}
+
+.pulse-highlight {
+  animation: pulseHighlight 0.8s infinite alternate;
+}
+

@@ -6,7 +6,7 @@ const OneMile = () => {
   const navigate = useNavigate();
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+    <div style={{ maxWidth: '100%', margin: '0 auto' }}>
       {/* Hero Section */}
       <div style={{ background: 'linear-gradient(135deg, var(--bg-dark) 0%, #1a1a2e 100%)', color: 'white', padding: '4rem 2rem', textAlign: 'center', borderRadius: '0 0 24px 24px', marginBottom: '3rem' }}>
         <h1 style={{ fontSize: '3rem', marginBottom: '1rem', background: 'linear-gradient(to right, #fff, #fbbf24)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>

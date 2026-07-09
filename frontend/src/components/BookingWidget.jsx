@@ -79,7 +79,46 @@ const BookingWidget = ({ onClose }) => {
       alert('Please enter pickup and destination locations.');
       return;
     }
-    setStep(2);
+    
+    // Find sign-in button in document and highlight it
+    const signInBtn = document.querySelector('.btn-signin');
+    if (signInBtn) {
+      signInBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      signInBtn.style.outline = '4px solid #fbbf24';
+      signInBtn.style.boxShadow = '0 0 20px #fbbf24';
+      signInBtn.classList.add('pulse-highlight');
+      
+      // Create a tooltip pointing to it
+      let tooltip = document.getElementById('signin-tooltip');
+      if (!tooltip) {
+        tooltip = document.createElement('div');
+        tooltip.id = 'signin-tooltip';
+        tooltip.innerText = '👉 Click here to Sign-in & Complete Booking!';
+        tooltip.style.cssText = 'position: absolute; background: #fbbf24; color: black; padding: 0.75rem 1.25rem; border-radius: 8px; font-weight: bold; font-size: 0.95rem; z-index: 10000; box-shadow: 0 10px 20px rgba(0,0,0,0.25); pointer-events: none; transition: all 0.3s; animation: pulseTooltip 1.5s infinite alternate;';
+        document.body.appendChild(tooltip);
+      }
+      
+      const updatePos = () => {
+        const rect = signInBtn.getBoundingClientRect();
+        tooltip.style.top = `${window.scrollY + rect.bottom + 12}px`;
+        tooltip.style.left = `${window.scrollX + rect.left - 40}px`;
+      };
+      
+      updatePos();
+      window.addEventListener('resize', updatePos);
+      window.addEventListener('scroll', updatePos);
+      
+      setTimeout(() => {
+        if (tooltip) {
+          tooltip.style.opacity = '0';
+          setTimeout(() => {
+            tooltip.remove();
+            window.removeEventListener('resize', updatePos);
+            window.removeEventListener('scroll', updatePos);
+          }, 300);
+        }
+      }, 7000);
+    }
   };
 
   const handleVehicleSelect = (vehicle) => {
@@ -407,8 +446,8 @@ const BookingWidget = ({ onClose }) => {
           </div>
         </div>
         
-        <button className="btn-see-prices" onClick={handleSeePrices}>
-          <Search size={16} /> See prices
+        <button className="btn-see-prices" onClick={handleSeePrices} style={{ fontSize: '1.1rem', padding: '1.1rem' }}>
+          Book now
         </button>
         
         <div className="trustpilot">

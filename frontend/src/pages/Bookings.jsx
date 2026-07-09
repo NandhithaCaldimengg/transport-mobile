@@ -1,285 +1,212 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Calendar, ChevronDown, MessageSquare, MapPin, Map, X } from 'lucide-react';
+import { Settings, CreditCard, Car, Briefcase, ChevronRight, MapPin, Clock, CheckCircle, RotateCcw, ArrowRight, XCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 const Bookings = () => {
-  const [activeTab, setActiveTab] = useState('upcoming');
-  const [bookings, setBookings] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedMapBooking, setSelectedMapBooking] = useState(null);
-  const [mapDirections, setMapDirections] = useState(null);
-  const [loadingMapDirections, setLoadingMapDirections] = useState(false);
+  const navigate = useNavigate();
+  const [userName, setUserName] = useState('Sujitha');
+  const [activeTab, setActiveTab] = useState('upcoming'); // upcoming, completed, cancelled
+  const [rides, setRides] = useState([]);
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [dateQuery, setDateQuery] = useState('');
-  const [itemsPerPage, setItemsPerPage] = useState(20);
-  const [sortBy, setSortBy] = useState('upcoming');
-
-  // Fetch directions when a booking is selected
-  React.useEffect(() => {
-    if (selectedMapBooking) {
-      fetchMapDirections();
-    }
-  }, [selectedMapBooking]);
-
-  const fetchMapDirections = async () => {
-    if (!selectedMapBooking) return;
-    setLoadingMapDirections(true);
-    try {
-      const response = await fetch(`http://localhost:5004/api/directions?origin=${encodeURIComponent(selectedMapBooking.pickup)}&destination=${encodeURIComponent(selectedMapBooking.destination)}`);
-      if (response.ok) {
-        const data = await response.json();
-        setMapDirections(data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch map directions:', error);
-    } finally {
-      setLoadingMapDirections(false);
-    }
-  };
-
-  const fetchBookings = async () => {
-    try {
-      const response = await fetch('http://localhost:5004/api/bookings');
-      if (response.ok) {
-        const data = await response.json();
-        setBookings(data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch bookings', error);
-    } finally {
-      setLoading(false);
+  // Load from localStorage or mock if empty
+  const loadRides = () => {
+    const stored = localStorage.getItem('calRideBookings');
+    if (stored) {
+      setRides(JSON.parse(stored));
+    } else {
+      const defaultRides = [
+        {
+          id: 'ride-default-1',
+          title: 'Office Pickup',
+          departure: 'Home',
+          destination: 'Office',
+          dateTime: '2025-07-12T09:00',
+          members: '1',
+          status: 'upcoming'
+        },
+        {
+          id: 'ride-default-2',
+          title: 'Home Drop',
+          departure: 'Office',
+          destination: 'Home',
+          dateTime: '2025-07-09T17:30',
+          members: '1',
+          status: 'completed'
+        }
+      ];
+      localStorage.setItem('calRideBookings', JSON.stringify(defaultRides));
+      setRides(defaultRides);
     }
   };
 
   useEffect(() => {
-    fetchBookings();
+    loadRides();
+    
+    // Listen for custom bookingsUpdated event from App.jsx modal
+    const handleUpdates = () => loadRides();
+    window.addEventListener('bookingsUpdated', handleUpdates);
+    return () => window.removeEventListener('bookingsUpdated', handleUpdates);
   }, []);
 
-  const handleCancel = async (id) => {
-    if (!window.confirm('Are you sure you want to cancel this booking?')) return;
-    try {
-      const response = await fetch(`http://localhost:5004/api/bookings/${id}/cancel`, {
-        method: 'PUT'
+  useEffect(() => {
+    const storedUser = localStorage.getItem('calRideUser');
+    if (storedUser) {
+      const name = storedUser.includes('@') ? storedUser.split('@')[0] : storedUser;
+      setUserName(name.charAt(0).toUpperCase() + name.slice(1));
+    }
+  }, []);
+
+  const handleCancelRide = (id) => {
+    if (window.confirm('Are you sure you want to cancel this booking?')) {
+      const updated = rides.map(ride => {
+        if (ride.id === id) {
+          return { ...ride, status: 'cancelled' };
+        }
+        return ride;
       });
-      if (response.ok) {
-        fetchBookings(); // Refresh list
-      } else {
-        alert('Failed to cancel booking');
-      }
-    } catch (error) {
-      console.error('Failed to cancel', error);
-      alert('Error connecting to server');
+      localStorage.setItem('calRideBookings', JSON.stringify(updated));
+      setRides(updated);
     }
   };
 
-  let filteredBookings = bookings.filter(b => b.status === activeTab);
+  const filteredRides = rides.filter(ride => ride.status === activeTab);
 
-  if (searchQuery) {
-    const q = searchQuery.toLowerCase();
-    filteredBookings = filteredBookings.filter(b => 
-      b.pickup?.toLowerCase().includes(q) || 
-      b.destination?.toLowerCase().includes(q) ||
-      b.passengers?.toString().includes(q)
-    );
-  }
+  const formatDate = (dateStr) => {
+    try {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + ' • ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      return dateStr;
+    }
+  };
 
-  if (dateQuery) {
-    filteredBookings = filteredBookings.filter(b => 
-      new Date(b.date).toLocaleDateString().includes(dateQuery) ||
-      new Date(b.date).toLocaleString().includes(dateQuery)
-    );
-  }
+  const getMonthStr = (dateStr) => {
+    try {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+    } catch (e) {
+      return 'RIDE';
+    }
+  };
 
-  filteredBookings.sort((a, b) => {
-    const dateA = new Date(a.date).getTime();
-    const dateB = new Date(b.date).getTime();
-    return sortBy === 'upcoming' ? dateA - dateB : dateB - dateA;
-  });
-
-  const totalBookingsCount = filteredBookings.length;
-  filteredBookings = filteredBookings.slice(0, itemsPerPage);
+  const getDayStr = (dateStr) => {
+    try {
+      const d = new Date(dateStr);
+      return d.getDate();
+    } catch (e) {
+      return '•';
+    }
+  };
 
   return (
-    <div className="page-container">
-      <div className="sub-tabs">
-        <div 
-          className={`sub-tab ${activeTab === 'upcoming' ? 'active' : ''}`}
-          onClick={() => setActiveTab('upcoming')}
-        >
-          <Calendar size={16} /> Upcoming
-        </div>
-        <div 
-          className={`sub-tab ${activeTab === 'completed' ? 'active' : ''}`}
-          onClick={() => setActiveTab('completed')}
-        >
-          Completed
-        </div>
-        <div 
-          className={`sub-tab ${activeTab === 'canceled' ? 'active' : ''}`}
-          onClick={() => setActiveTab('canceled')}
-        >
-          Canceled
-        </div>
+    <div style={{ width: '100%' }}>
+      {/* ── Tabs Header ────────────────────────────────────────────── */}
+      <div style={{ display: 'flex', gap: '1.5rem', borderBottom: '1px solid var(--border-color)', marginBottom: '1.5rem' }}>
+        {['upcoming', 'completed', 'cancelled'].map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              padding: '0.75rem 0.5rem',
+              fontSize: '1rem',
+              fontWeight: '600',
+              color: activeTab === tab ? 'var(--text-dark)' : 'var(--text-muted)',
+              borderBottom: activeTab === tab ? '3px solid #fbbf24' : '3px solid transparent',
+              cursor: 'pointer',
+              textTransform: 'capitalize',
+              transition: 'all 0.2s',
+            }}
+          >
+            {tab} Bookings ({rides.filter(r => r.status === tab).length})
+          </button>
+        ))}
       </div>
 
-      <div className="search-container">
-        <div className="search-input-group">
-          <Search size={16} color="#6c757d" />
-          <input 
-            type="text" 
-            placeholder="Search bookings by pickup, destination, passengers..." 
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
-        <div className="search-input-group">
-          <Calendar size={16} color="#6c757d" />
-          <input 
-            type="text" 
-            placeholder="Search by date (e.g. MM/DD/YYYY)" 
-            value={dateQuery}
-            onChange={(e) => setDateQuery(e.target.value)}
-          />
-        </div>
-      </div>
-
-      <div className="section-header">
-        <div className="section-title">
-          <h2>Bookings</h2>
-          <span className="badge">{totalBookingsCount}</span>
-        </div>
-        <div className="sort-controls">
-          <div className="sort-select" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            Show: 
-            <select value={itemsPerPage} onChange={(e) => setItemsPerPage(Number(e.target.value))} style={{ border: 'none', background: 'transparent', fontWeight: 'bold', outline: 'none', cursor: 'pointer' }}>
-              <option value={10}>10 per page</option>
-              <option value={20}>20 per page</option>
-              <option value={50}>50 per page</option>
-            </select>
+      {/* ── Bookings Content ───────────────────────────────────────── */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        {filteredRides.length === 0 ? (
+          <div style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border-color)', padding: '3rem', textAlign: 'center', color: '#9ca3af' }}>
+            No {activeTab} bookings found.
           </div>
-          <div className="sort-select" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            Sort by: 
-            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={{ border: 'none', background: 'transparent', fontWeight: 'bold', outline: 'none', cursor: 'pointer' }}>
-              <option value="upcoming">Upcoming first</option>
-              <option value="recent">Recent first</option>
-            </select>
-          </div>
-        </div>
-      </div>
+        ) : (
+          filteredRides.map((ride) => (
+            <div key={ride.id} style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border-color)', padding: '1.5rem', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
+              
+              {/* Date Card */}
+              <div style={{ background: '#f9fafb', borderRadius: '12px', padding: '0.6rem 0.9rem', textAlign: 'center', flexShrink: 0, border: '1px solid var(--border-color)', minWidth: '70px' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: '700', color: '#9ca3af', letterSpacing: '0.08em' }}>{getMonthStr(ride.dateTime)}</div>
+                <div style={{ fontSize: '1.8rem', fontWeight: '800', color: '#111', lineHeight: 1.1 }}>{getDayStr(ride.dateTime)}</div>
+              </div>
 
-      {loading ? (
-        <div className="empty-state">
-          <p>Loading bookings...</p>
-        </div>
-      ) : filteredBookings.length === 0 ? (
-        <div className="empty-state">
-          <h2>No bookings found</h2>
-          <p>Please check your filters or try again later.</p>
-          <span className="sub-text">If you can't see your reservations, please let us know. - Report a bug</span>
-        </div>
-      ) : (
-        <div className="bookings-list">
-          {filteredBookings.map(booking => (
-            <div className="card" key={booking._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                  <MapPin size={16} /> {booking.pickup} <span style={{ color: '#aaa' }}>→</span> {booking.destination}
-                </h3>
-                <button 
-                  onClick={() => setSelectedMapBooking(booking)}
-                  style={{ background: 'none', border: 'none', color: '#10b981', fontSize: '0.85rem', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', gap: '0.25rem', marginBottom: '0.75rem', fontWeight: 500 }}
-                >
-                  <Map size={14} /> Show location in map
-                </button>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '0.25rem' }}>
-                  <Calendar size={14} style={{ marginRight: '0.25rem', verticalAlign: 'middle' }} /> 
-                  {new Date(booking.date).toLocaleString()} • {booking.passengers} Passenger(s) • <strong>{booking.vehicleType || 'Standard Cab'}</strong>
-                  <br />
-                  <span style={{ display: 'inline-block', marginTop: '0.5rem', background: 'var(--bg-light)', padding: '0.25rem 0.5rem', borderRadius: '4px', fontSize: '0.8rem' }}>
-                    Payment: {booking.paymentMethod || 'Cash to Driver'}
+              {/* Details */}
+              <div style={{ flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.35rem' }}>
+                  <span style={{ fontWeight: '700', fontSize: '1.05rem', color: '#111' }}>{ride.title || 'Cab Ride'}</span>
+                  <span style={{ 
+                    background: ride.status === 'upcoming' ? '#d1fae5' : ride.status === 'completed' ? '#dbeafe' : '#fee2e2', 
+                    color: ride.status === 'upcoming' ? '#059669' : ride.status === 'completed' ? '#2563eb' : '#dc2626', 
+                    fontSize: '0.7rem', 
+                    fontWeight: '700', 
+                    padding: '0.15rem 0.55rem', 
+                    borderRadius: '50px',
+                    textTransform: 'capitalize'
+                  }}>
+                    {ride.status}
                   </span>
-                </p>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontWeight: 'bold', fontSize: '1.2rem', marginBottom: '0.5rem' }}>${booking.price || 0}</div>
-                {activeTab === 'upcoming' && (
-                  <button 
-                    onClick={() => handleCancel(booking._id)}
-                    style={{ background: '#dc3545', color: 'white', border: 'none', padding: '0.5rem 1rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}
-                  >
-                    Cancel
-                  </button>
-                )}
-                {activeTab !== 'upcoming' && (
-                  <span style={{ padding: '0.5rem 1rem', background: 'var(--bg-light)', borderRadius: '8px', fontSize: '0.9rem', fontWeight: 'bold', color: 'var(--text-muted)' }}>
-                    {activeTab.toUpperCase()}
-                  </span>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {selectedMapBooking && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '2rem' }}>
-          <div style={{ background: 'white', borderRadius: '12px', width: '100%', maxWidth: '800px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Map size={20} /> Route Map</h3>
-              <button onClick={() => setSelectedMapBooking(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={24} /></button>
-            </div>
-            <div style={{ padding: '1rem', background: 'var(--bg-light)', display: 'flex', justifyContent: 'space-between' }}>
-              <div>
-                <strong style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)' }}>From</strong>
-                {selectedMapBooking.pickup}
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <strong style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)' }}>To</strong>
-                {selectedMapBooking.destination}
-              </div>
-            </div>
-            <div style={{ width: '100%', height: '400px', background: '#e5e7eb' }}>
-              <iframe
-                width="100%"
-                height="100%"
-                frameBorder="0"
-                style={{ border: 0 }}
-                src={`https://maps.google.com/maps?saddr=${encodeURIComponent(selectedMapBooking.pickup)}&daddr=${encodeURIComponent(selectedMapBooking.destination)}&output=embed`}
-                allowFullScreen
-              ></iframe>
-            </div>
-            <div style={{ padding: '1.5rem', display: 'flex', gap: '2rem', borderTop: '1px solid var(--border-color)' }}>
-              {loadingMapDirections ? (
-                <div style={{ width: '100%', textAlign: 'center', color: 'var(--text-muted)' }}>
-                  Loading...
                 </div>
-              ) : mapDirections ? (
-                <>
-                  <div>
-                    <strong style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Estimated Distance</strong>
-                    <span style={{ fontSize: '1.2rem', fontWeight: 'bold' }}>{mapDirections.distance.text}</span>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', marginTop: '0.5rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.85rem', color: '#6b7280' }}>
+                    <Clock size={14} color="#9ca3af" />
+                    {formatDate(ride.dateTime)}
                   </div>
-                  <div>
-                    <strong style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Estimated Time</strong>
-                    <span style={{ fontSize: '1.2rem', fontWeight: 'bold' }}>{mapDirections.duration.text}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.85rem', color: '#6b7280' }}>
+                    <MapPin size={14} color="#9ca3af" />
+                    {ride.departure} → {ride.destination}
                   </div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <strong style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Estimated Distance</strong>
-                    <span style={{ fontSize: '1.2rem', fontWeight: 'bold' }}>~{(selectedMapBooking.pickup.length + selectedMapBooking.destination.length) % 15 + 5} km</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.85rem', color: '#6b7280' }}>
+                    <Car size={14} color="#9ca3af" />
+                    {ride.members} Passenger{ride.members !== '1' ? 's' : ''}
                   </div>
-                  <div>
-                    <strong style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Estimated Time</strong>
-                    <span style={{ fontSize: '1.2rem', fontWeight: 'bold' }}>~{((selectedMapBooking.pickup.length + selectedMapBooking.destination.length) % 15 + 5) * 3} mins</span>
+                </div>
+
+                {ride.notes && (
+                  <div style={{ marginTop: '0.5rem', fontSize: '0.8rem', color: '#9ca3af', italic: 'true' }}>
+                    * {ride.notes}
                   </div>
-                </>
+                )}
+              </div>
+
+              {/* Action Button */}
+              {ride.status === 'upcoming' && (
+                <button
+                  onClick={() => handleCancelRide(ride.id)}
+                  style={{
+                    background: '#fef2f2',
+                    border: '1px solid #fee2e2',
+                    borderRadius: '8px',
+                    padding: '0.55rem 1rem',
+                    fontSize: '0.82rem',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    color: '#dc2626',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    transition: 'all 0.2s',
+                  }}
+                  onMouseOver={(e) => { e.currentTarget.style.background = '#fee2e2'; }}
+                  onMouseOut={(e) => { e.currentTarget.style.background = '#fef2f2'; }}
+                >
+                  <XCircle size={14} /> Cancel Booking
+                </button>
               )}
             </div>
-          </div>
-        </div>
-      )}
+          ))
+        )}
+      </div>
     </div>
   );
 };

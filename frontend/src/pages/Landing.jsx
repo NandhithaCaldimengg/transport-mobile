@@ -11,8 +11,8 @@ const Landing = () => {
       {/* Landing Header */}
       <header className="landing-header">
         <div className="landing-header-inner">
-          <div className="header-logo">
-            <Car size={24} color="gray" style={{ marginRight: '0.5rem' }} /> CALRIDE
+          <div className="header-logo" style={{ fontWeight: 'bold', fontSize: '1.5rem', color: 'var(--text-dark)', letterSpacing: '-0.5px' }}>
+            one<span style={{ color: 'var(--accent-yellow)' }}>mile</span>
           </div>
           <nav className="landing-nav">
             <a href="#" className="active">Cab</a>
