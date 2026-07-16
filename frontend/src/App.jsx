@@ -2,13 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate, useNavigate } from 'react-router-dom';
 import Header from './components/Header';
 import Footer from './components/Footer';
-import Bookings from './pages/Bookings';
-import Billing from './pages/Billing';
+import BookingWidget from './components/BookingWidget';
+import PlaceAutocomplete from './components/PlaceAutocomplete';
 import Landing from './pages/Landing';
-import Profile from './pages/Profile';
-import Settings from './pages/Settings';
-import Vehicles from './pages/Vehicles';
-import OneMile from './pages/OneMile';
+import Login   from './pages/Login';
+import { MODULE_REGISTRY } from './modules';
 import { Car, Clock, ArrowRight } from 'lucide-react';
 
 const AppContent = () => {
@@ -16,64 +14,163 @@ const AppContent = () => {
   const navigate = useNavigate();
   const params = new URLSearchParams(location.search);
   const userFromUrl = params.get('user');
-  const storedUser = localStorage.getItem('calRideUser');
+  const storedUser = sessionStorage.getItem('calRideUser');
   
   const isLoggedIn = Boolean(userFromUrl || storedUser);
 
   const [userName, setUserName] = useState('Sujitha');
   const [isBookingOpen, setIsBookingOpen] = useState(false);
+  const [fleetVehicles, setFleetVehicles] = useState([]);
+  const [selectedSeats, setSelectedSeats] = useState([]);
+  const [bookedSeats, setBookedSeats] = useState([]);
+  const [successBooking, setSuccessBooking] = useState(null);
+
   const [bookingDetails, setBookingDetails] = useState({
     departure: '',
     destination: '',
     dateTime: '',
     members: '1',
-    category: 'Cab',
+    category: '',
     notes: '',
   });
 
-  const handleBookingSubmit = (e) => {
-    e.preventDefault();
-    const newRide = {
-      id: 'ride-' + Date.now(),
-      title: `${bookingDetails.category} Ride`,
-      departure: bookingDetails.departure,
-      destination: bookingDetails.destination,
-      dateTime: bookingDetails.dateTime,
-      members: bookingDetails.members,
-      notes: bookingDetails.notes,
-      status: 'upcoming'
-    };
-    
-    // Save to localStorage
-    const currentBookings = JSON.parse(localStorage.getItem('calRideBookings') || '[]');
-    currentBookings.unshift(newRide);
-    localStorage.setItem('calRideBookings', JSON.stringify(currentBookings));
-    
-    // Dispatch custom event to notify Bookings page
-    window.dispatchEvent(new Event('bookingsUpdated'));
+  // Fetch booked seats when category (vehicleType) changes
+  useEffect(() => {
+    const category = bookingDetails.category || (fleetVehicles[0]?.name || '');
+    if (category && isBookingOpen) {
+      fetch(`http://localhost:5004/api/bookings/booked-seats?vehicleType=${encodeURIComponent(category)}`)
+        .then(res => res.json())
+        .then(data => {
+          setBookedSeats(Array.isArray(data) ? data : []);
+          setSelectedSeats([]);
+        })
+        .catch(err => console.error(err));
+    }
+  }, [bookingDetails.category, fleetVehicles, isBookingOpen]);
 
-    alert(`Ride Booked Successfully!\n\nThe amount will be deducted from your salary.`);
-    setIsBookingOpen(false);
-    setBookingDetails({ departure: '', destination: '', dateTime: '', members: '1', category: 'Cab', notes: '' });
+  const handleBookingSubmit = async (e) => {
+    e.preventDefault();
+    const maxSeats = bookingDetails.members === '5+' ? 5 : parseInt(bookingDetails.members) || 1;
+    if (selectedSeats.length !== maxSeats) {
+      alert(`Please select exactly ${maxSeats} seat(s) for your ${bookingDetails.members} passenger(s).`);
+      return;
+    }
+    try {
+      const response = await fetch('http://localhost:5004/api/bookings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          pickup: bookingDetails.departure,
+          destination: bookingDetails.destination,
+          passengers: parseInt(bookingDetails.members) || 1,
+          date: bookingDetails.dateTime ? new Date(bookingDetails.dateTime) : new Date(),
+          vehicleType: bookingDetails.category || (fleetVehicles[0]?.name || 'Cab'),
+          price: 25, // flat estimate for modal booking
+          paymentMethod: 'Salary Deduction',
+          passengerName: sessionStorage.getItem('calRideUser') || 'Employee',
+          selectedSeat: selectedSeats.join(', ')
+        })
+      });
+
+      if (!response.ok) throw new Error('Failed to create booking');
+
+      const data = await response.json();
+      setSuccessBooking(data);
+
+      // Dispatch custom event to notify Bookings page
+      window.dispatchEvent(new Event('bookingsUpdated'));
+    } catch (err) {
+      console.error(err);
+      alert('Error booking ride: ' + err.message);
+    }
   };
 
+  const openBookingModal = async () => {
+    // Fetch live vehicles from DB every time modal opens
+    try {
+      const res = await fetch('http://localhost:5004/api/vehicles');
+      if (res.ok) {
+        const data = await res.json();
+        setFleetVehicles(Array.isArray(data) ? data : []);
+        // Pre-select first vehicle
+        if (data.length > 0) {
+          setBookingDetails(prev => ({ ...prev, category: data[0].name }));
+        }
+      }
+    } catch (e) {
+      console.error('Failed to fetch fleet:', e);
+    }
+    setIsBookingOpen(true);
+  };
+
+  const closeBookingModal = () => {
+    setIsBookingOpen(false);
+    setBookingDetails({ departure: '', destination: '', dateTime: '', members: '1', category: '', notes: '' });
+    setFleetVehicles([]);
+    setSelectedSeats([]);
+    setBookedSeats([]);
+    setSuccessBooking(null);
+  };
+
+  const [userRole, setUserRole] = useState(() => sessionStorage.getItem('calRideUserRole') || 'passenger');
+
   useEffect(() => {
-    const userVal = userFromUrl || storedUser;
+    const handleRoleRefresh = () => {
+      setUserRole(sessionStorage.getItem('calRideUserRole') || 'passenger');
+    };
+    window.addEventListener('modulePrefsChanged', handleRoleRefresh);
+    return () => window.removeEventListener('modulePrefsChanged', handleRoleRefresh);
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const userVal = params.get('user') || sessionStorage.getItem('calRideUser');
     if (userVal) {
       const name = userVal.includes('@') ? userVal.split('@')[0] : userVal;
       setUserName(name.charAt(0).toUpperCase() + name.slice(1));
+      
+      // Resolve role and vendorId dynamically for the active user (URL or session)
+      sessionStorage.setItem('calRideUser', userVal);
+      fetch(`http://localhost:5004/api/user-role/${userVal}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.role) {
+            sessionStorage.setItem('calRideUserRole', data.role);
+            setUserRole(data.role);
+            if (data.id) {
+              sessionStorage.setItem('calRideVendorId', data.id);
+            } else {
+              sessionStorage.removeItem('calRideVendorId');
+            }
+            // Dispatch event to refresh Header/Bookings role state
+            window.dispatchEvent(new Event('modulePrefsChanged'));
+          }
+        })
+        .catch(err => console.error(err));
     }
-  }, [location.search, storedUser, userFromUrl]);
+  }, []);
+
+  useEffect(() => {
+    if (!isLoggedIn && location.pathname !== '/login' && location.pathname !== '/') {
+      navigate('/login');
+    }
+  }, [isLoggedIn, location.pathname, navigate]);
+
+  if (location.pathname === '/login') {
+    if (isLoggedIn) {
+      return <Navigate to="/bookings" replace />;
+    } else {
+      return <Login />;
+    }
+  }
 
   if (location.pathname === '/') {
     if (isLoggedIn) {
       return <Navigate to={`/bookings${location.search}`} replace />;
     } else {
-      return (
-        <Routes>
-          <Route path="/" element={<Landing />} />
-        </Routes>
-      );
+      return <Landing />;
     }
   }
 
@@ -100,10 +197,28 @@ const AppContent = () => {
             <h1 style={{ fontSize: '2.1rem', fontWeight: '700', color: 'var(--text-dark)', margin: '0 0 0.3rem 0' }}>
               Hello, {userName}!&nbsp;<span style={{ fontSize: '1.8rem' }}>👋</span>
             </h1>
-            <p style={{ fontSize: '1.25rem', fontWeight: '500', color: 'var(--text-dark)', margin: '0 0 0.75rem 0' }}>Your journey, simplified.</p>
-            <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: 0, lineHeight: '1.5', maxWidth: '300px' }}>
-              Manage your rides, preferences and subscriptions<br />all in one place.
-            </p>
+            {userRole === 'vendor' ? (
+              <>
+                <p style={{ fontSize: '1.25rem', fontWeight: '500', color: 'var(--text-dark)', margin: '0 0 0.75rem 0' }}>Vendor Partner Portal</p>
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: 0, lineHeight: '1.5', maxWidth: '300px' }}>
+                  Manage scheduled rides, dispatch assignments<br />and track client transport.
+                </p>
+              </>
+            ) : userRole === 'driver' ? (
+              <>
+                <p style={{ fontSize: '1.25rem', fontWeight: '500', color: 'var(--text-dark)', margin: '0 0 0.75rem 0' }}>Driver Partner Portal</p>
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: 0, lineHeight: '1.5', maxWidth: '300px' }}>
+                  Track assigned trips, update ride progress<br />and report completed drops.
+                </p>
+              </>
+            ) : (
+              <>
+                <p style={{ fontSize: '1.25rem', fontWeight: '500', color: 'var(--text-dark)', margin: '0 0 0.75rem 0' }}>Your journey, simplified.</p>
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: 0, lineHeight: '1.5', maxWidth: '300px' }}>
+                  Manage your rides, preferences and subscriptions<br />all in one place.
+                </p>
+              </>
+            )}
           </div>
           {/* Car illustration - white sedan, aligned bottom right */}
           <img 
@@ -124,7 +239,7 @@ const AppContent = () => {
         </div>
 
         {/* ── Promo / Take it easy! ──────────────────────────────────── */}
-        {location.pathname === '/bookings' && (
+        {location.pathname === '/bookings' && userRole !== 'vendor' && (
           <div style={{
             background: '#000000',
             borderRadius: '20px',
@@ -148,7 +263,7 @@ const AppContent = () => {
                 Book, track and manage all your rides<br />effortlessly with onemile.
               </p>
               <button
-                onClick={() => setIsBookingOpen(true)}
+                onClick={() => openBookingModal()}
                 style={{
                   background: '#fbbf24',
                   color: '#111',
@@ -254,15 +369,14 @@ const AppContent = () => {
           </div>
         )}
 
-        <Routes>
-          <Route path="/bookings" element={<Bookings />} />
-          <Route path="/billing" element={<Billing />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/vehicles" element={<Vehicles />} />
-          <Route path="/onemile" element={<OneMile />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <React.Suspense fallback={<div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>Loading module...</div>}>
+          <Routes>
+            {MODULE_REGISTRY.map(({ path, component: Component }) => (
+              <Route key={path} path={path} element={<Component />} />
+            ))}
+            <Route path="*" element={<Navigate to="/login" replace />} />
+          </Routes>
+        </React.Suspense>
       </div>
 
       {/* ── Booking Modal Popup ────────────────────────────────────────── */}
@@ -281,17 +395,20 @@ const AppContent = () => {
           zIndex: 9999,
           animation: 'fadeIn 0.25s ease-out',
         }}>
-          <div style={{
+          <div className="no-scrollbar" style={{
             background: '#ffffff',
-            borderRadius: '20px',
+            borderRadius: '24px',
             width: '90%',
             maxWidth: '520px',
             padding: '2.5rem',
             boxShadow: '0 20px 25px -5px rgba(0,0,0,0.15), 0 10px 10px -5px rgba(0,0,0,0.04)',
             position: 'relative',
+            maxHeight: '90vh',
+            overflowY: 'auto',
+            boxSizing: 'border-box'
           }}>
             <button 
-              onClick={() => setIsBookingOpen(false)}
+              onClick={() => closeBookingModal()}
               style={{
                 position: 'absolute',
                 top: '1.5rem',
@@ -307,114 +424,263 @@ const AppContent = () => {
                 cursor: 'pointer',
                 fontWeight: 'bold',
                 color: '#4b5563',
+                zIndex: 10,
               }}
             >
               ✕
             </button>
-            <h3 style={{ fontSize: '1.6rem', fontWeight: '800', marginBottom: '1.5rem', color: '#111' }}>
-              Book Your Ride
-            </h3>
-            
-            <form onSubmit={handleBookingSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Departure Address</label>
-                <input 
-                  type="text" 
-                  required
-                  placeholder="e.g. W Hotel, 45 King St"
-                  value={bookingDetails.departure}
-                  onChange={(e) => setBookingDetails({ ...bookingDetails, departure: e.target.value })}
-                  style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid var(--border-color)', outline: 'none' }}
-                />
-              </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Destination Address</label>
-                <input 
-                  type="text" 
-                  required
-                  placeholder="e.g. Airport Terminal 1"
-                  value={bookingDetails.destination}
-                  onChange={(e) => setBookingDetails({ ...bookingDetails, destination: e.target.value })}
-                  style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid var(--border-color)', outline: 'none' }}
-                />
-              </div>
+            {successBooking ? (
+              <div style={{ textAlign: 'center', padding: '1rem 0' }}>
+                <span style={{ fontSize: '3rem' }}>🎉</span>
+                <h3 style={{ fontSize: '1.6rem', fontWeight: '800', margin: '1rem 0 0.5rem 0', color: '#111' }}>
+                  Ride Booked Successfully!
+                </h3>
+                <p style={{ fontSize: '0.9rem', color: '#6b7280', marginBottom: '1.5rem' }}>
+                  Your transfer from <strong>{successBooking.pickup}</strong> to <strong>{successBooking.destination}</strong> has been scheduled.
+                </p>
 
-              <div style={{ display: 'flex', gap: '1rem' }}>
-                <div style={{ flex: 1 }}>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Date & Time</label>
-                  <input 
-                    type="datetime-local" 
-                    required
-                    value={bookingDetails.dateTime}
-                    onChange={(e) => setBookingDetails({ ...bookingDetails, dateTime: e.target.value })}
-                    style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid var(--border-color)', outline: 'none' }}
-                  />
+                <div style={{
+                  background: '#f9fafb',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: '16px',
+                  padding: '1.25rem',
+                  marginBottom: '2rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.6rem',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem' }}>
+                    <span style={{ color: '#6b7280' }}>Booking ID:</span>
+                    <strong style={{ color: '#111827', fontFamily: 'monospace', fontSize: '0.95rem' }}>{successBooking.bookingId}</strong>
+                  </div>
+                  {successBooking.selectedSeat && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem' }}>
+                      <span style={{ color: '#6b7280' }}>Selected Seat:</span>
+                      <strong style={{ color: '#10b981', fontWeight: '800' }}>{successBooking.selectedSeat}</strong>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', borderTop: '1px dashed #e5e7eb', paddingTop: '0.6rem', marginTop: '0.2rem' }}>
+                    <span style={{ color: '#6b7280' }}>Payment:</span>
+                    <span style={{ fontWeight: '600', color: '#374151' }}>Salary Deduction</span>
+                  </div>
                 </div>
 
-                <div style={{ width: '120px' }}>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Passengers</label>
-                  <select 
-                    value={bookingDetails.members}
-                    onChange={(e) => setBookingDetails({ ...bookingDetails, members: e.target.value })}
-                    style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid var(--border-color)', outline: 'none', background: 'white' }}
-                  >
-                    <option value="1">1 Person</option>
-                    <option value="2">2 People</option>
-                    <option value="3">3 People</option>
-                    <option value="4">4 People</option>
-                    <option value="5+">5+ People</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Vehicle Category</label>
-                <select 
-                  value={bookingDetails.category}
-                  onChange={(e) => setBookingDetails({ ...bookingDetails, category: e.target.value })}
-                  style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid var(--border-color)', outline: 'none', background: 'white' }}
+                <button 
+                  onClick={() => closeBookingModal()}
+                  style={{ background: 'var(--bg-dark)', color: 'white', border: 'none', padding: '0.75rem 2.5rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '1rem' }}
                 >
-                  <option value="Cab">Standard Cab</option>
-                  <option value="SUV">Luxury SUV</option>
-                  <option value="Premium">Premium Sedan</option>
-                  <option value="Eco">Eco Friendly Cab</option>
-                  <option value="Shuttle">Group Shuttle</option>
-                </select>
+                  View Bookings
+                </button>
               </div>
+            ) : (
+              <>
+                <h3 style={{ fontSize: '1.6rem', fontWeight: '800', marginBottom: '1.5rem', color: '#111' }}>
+                  Book Your Ride
+                </h3>
+                
+                <form onSubmit={handleBookingSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Departure Address</label>
+                    <PlaceAutocomplete
+                      placeholder="e.g. W Hotel, 45 King St"
+                      value={bookingDetails.departure}
+                      onChange={(val, place) => {
+                        setBookingDetails({ ...bookingDetails, departure: val });
+                      }}
+                      required={true}
+                    />
+                  </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Special Instructions / Requirements (Optional)</label>
-                <textarea 
-                  placeholder="e.g. Wheelchair access, pet friendly, extra luggage space..."
-                  value={bookingDetails.notes}
-                  onChange={(e) => setBookingDetails({ ...bookingDetails, notes: e.target.value })}
-                  style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid var(--border-color)', outline: 'none', resize: 'none', height: '80px' }}
-                />
-              </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Destination Address</label>
+                    <PlaceAutocomplete
+                      placeholder="e.g. Airport Terminal 1"
+                      value={bookingDetails.destination}
+                      onChange={(val, place) => {
+                        setBookingDetails({ ...bookingDetails, destination: val });
+                      }}
+                      required={true}
+                    />
+                  </div>
 
-              <div style={{ padding: '0.75rem 1rem', background: '#fffbeb', border: '1px solid #fef3c7', borderRadius: '10px', fontSize: '0.85rem', color: '#b45309', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                ⚠️ The booking amount will be deducted directly from your salary.
-              </div>
+                  <div style={{ display: 'flex', gap: '1rem' }}>
+                    <div style={{ flex: 1 }}>
+                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Date & Time</label>
+                      <input 
+                        type="datetime-local" 
+                        required
+                        value={bookingDetails.dateTime}
+                        onChange={(e) => setBookingDetails({ ...bookingDetails, dateTime: e.target.value })}
+                        style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid var(--border-color)', outline: 'none' }}
+                      />
+                    </div>
 
-              <button 
-                type="submit"
-                style={{
-                  background: '#fbbf24',
-                  color: '#111',
-                  border: 'none',
-                  padding: '1rem',
-                  borderRadius: '50px',
-                  fontWeight: '800',
-                  fontSize: '1rem',
-                  cursor: 'pointer',
-                  marginTop: '0.25rem',
-                  boxShadow: '0 4px 14px rgba(251, 191, 36, 0.3)',
-                }}
-              >
-                Confirm Booking
-              </button>
-            </form>
+                    <div style={{ width: '120px' }}>
+                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Passengers</label>
+                      <select 
+                        value={bookingDetails.members}
+                        onChange={(e) => setBookingDetails({ ...bookingDetails, members: e.target.value })}
+                        style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid var(--border-color)', outline: 'none', background: 'white' }}
+                      >
+                        <option value="1">1 Person</option>
+                        <option value="2">2 People</option>
+                        <option value="3">3 People</option>
+                        <option value="4">4 People</option>
+                        <option value="5+">5+ People</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Vehicle Category</label>
+                    <select
+                      value={bookingDetails.category}
+                      onChange={(e) => setBookingDetails({ ...bookingDetails, category: e.target.value })}
+                      style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid var(--border-color)', outline: 'none', background: 'white' }}
+                    >
+                      {fleetVehicles.map(v => (
+                        <option key={v._id} value={v.name}>
+                          {v.name} {v.plateNumber ? `· ${v.plateNumber}` : ''} ({v.category || 'Vehicle'})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Select Seat</label>
+                    <div style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(4, 1fr)',
+                      gap: '0.5rem',
+                      background: '#f9fafb',
+                      border: '1px solid var(--border-color)',
+                      borderRadius: '12px',
+                      padding: '0.75rem'
+                    }}>
+                      {(() => {
+                        const activeCat = bookingDetails.category || (fleetVehicles[0]?.name || '');
+                        const selectedVehicleObj = fleetVehicles.find(v => v.name === activeCat);
+                        const seatCount = selectedVehicleObj?.seats || 4;
+                        const seats = Array.from({ length: seatCount }, (_, i) => `Seat ${i + 1}`);
+                        return seats.map(seat => {
+                          const isBooked = bookedSeats.includes(seat);
+                          const isSelected = selectedSeats.includes(seat);
+                          return (
+                            <button
+                              key={seat}
+                              type="button"
+                              disabled={isBooked}
+                              onClick={() => {
+                                const maxSeats = bookingDetails.members === '5+' ? 5 : parseInt(bookingDetails.members) || 1;
+                                if (isSelected) {
+                                  setSelectedSeats(prev => prev.filter(s => s !== seat));
+                                } else {
+                                  if (selectedSeats.length >= maxSeats) {
+                                    alert(`You can only select up to ${maxSeats} seat(s) for your ${bookingDetails.members} passenger(s).`);
+                                    return;
+                                  }
+                                  setSelectedSeats(prev => [...prev, seat]);
+                                }
+                              }}
+                              style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                gap: '0.2rem',
+                                padding: '0.5rem 0.25rem',
+                                borderRadius: '8px',
+                                border: isSelected ? '1px solid #fbbf24' : '1px solid var(--border-color)',
+                                background: isBooked ? '#fee2e2' : isSelected ? '#fbbf24' : '#ffffff',
+                                color: isBooked ? '#dc2626' : '#111827',
+                                cursor: isBooked ? 'not-allowed' : 'pointer',
+                                fontWeight: '700',
+                                fontSize: '0.75rem',
+                                transition: 'all 0.15s'
+                              }}
+                            >
+                              {/* Custom CSS Seat Icon */}
+                              <div style={{
+                                width: '36px',
+                                height: '22px',
+                                position: 'relative',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                margin: '0.2rem 0'
+                              }}>
+                               {/* Cushion (Left side) */}
+                                <div style={{
+                                  width: '16px',
+                                  height: '16px',
+                                  background: isBooked ? '#e5e7eb' : isSelected ? '#fbbf24' : '#ffffff',
+                                  border: isSelected ? '2px solid #d97706' : isBooked ? '2px solid #9ca3af' : '2px solid #cbd5e1',
+                                  borderRadius: '4px',
+                                  position: 'absolute',
+                                  left: '4px',
+                                  zIndex: 2,
+                                  transition: 'all 0.15s'
+                                }} />
+                                {/* Bracket / Backrest (Right side wrapping cushion) */}
+                                <div style={{
+                                  width: '8px',
+                                  height: '20px',
+                                  background: isBooked ? '#babcbf' : isSelected ? '#d97706' : '#94a3b8',
+                                  border: isSelected ? '2px solid #b45309' : isBooked ? '2px solid #9ca3af' : '2px solid #94a3b8',
+                                  borderLeft: 'none',
+                                  borderRadius: '0 4px 4px 0',
+                                  position: 'absolute',
+                                  left: '17px',
+                                  zIndex: 1,
+                                  transition: 'all 0.15s'
+                                }} />
+                              </div>
+                              <span>{seat}</span>
+                            </button>
+                          );
+                        });
+                      })()}
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: '#6b7280', marginTop: '0.25rem', textAlign: 'right', fontWeight: '500' }}>
+                      Selected: {selectedSeats.length} / {bookingDetails.members === '5+' ? '5' : bookingDetails.members} seat(s)
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Special Instructions / Requirements (Optional)</label>
+                    <textarea 
+                      placeholder="e.g. Wheelchair access, pet friendly, extra luggage space..."
+                      value={bookingDetails.notes}
+                      onChange={(e) => setBookingDetails({ ...bookingDetails, notes: e.target.value })}
+                      style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid var(--border-color)', outline: 'none', resize: 'none', height: '80px' }}
+                    />
+                  </div>
+
+                  <div style={{ padding: '0.75rem 1rem', background: '#fffbeb', border: '1px solid #fef3c7', borderRadius: '10px', fontSize: '0.85rem', color: '#b45309', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    ⚠️ The booking amount will be deducted directly from your salary.
+                  </div>
+
+                  <button 
+                    type="submit"
+                    style={{
+                      background: '#fbbf24',
+                      color: '#111',
+                      border: 'none',
+                      padding: '1rem',
+                      borderRadius: '50px',
+                      fontWeight: '800',
+                      fontSize: '1rem',
+                      cursor: 'pointer',
+                      marginTop: '0.25rem',
+                      boxShadow: '0 4px 14px rgba(251, 191, 36, 0.3)',
+                    }}
+                  >
+                    Confirm Booking
+                  </button>
+                </form>
+              </>
+            )}
           </div>
         </div>
       )}

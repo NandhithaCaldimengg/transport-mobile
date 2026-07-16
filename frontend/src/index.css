@@ -21,6 +21,14 @@ body.dark-mode {
   color: var(--text-dark) !important;
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;

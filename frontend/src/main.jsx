@@ -10,6 +10,12 @@ if (localStorage.getItem('calRideDarkMode') === 'true') {
   document.body.classList.remove('dark-mode');
 }
 
+// Clean up any stale auth keys that used to be stored in localStorage.
+// Auth is now stored in sessionStorage (clears when tab/browser closes).
+['calRideUser', 'calRideUserRole', 'calRideVendorId', 'calRideUserEmail', 'calRidePhoto'].forEach(
+  (key) => localStorage.removeItem(key)
+);
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

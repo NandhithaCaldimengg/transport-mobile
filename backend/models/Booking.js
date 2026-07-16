@@ -6,6 +6,14 @@ const bookingSchema = new mongoose.Schema({
     required: true,
     default: 'ems_transport'
   },
+  bookingId: {
+    type: String,
+    unique: true
+  },
+  selectedSeat: {
+    type: String,
+    default: ''
+  },
   pickup: {
     type: String,
     required: true
@@ -19,9 +27,13 @@ const bookingSchema = new mongoose.Schema({
     required: true,
     default: 1
   },
+  passengerName: {
+    type: String,
+    default: 'Employee'
+  },
   status: {
     type: String,
-    enum: ['upcoming', 'completed', 'canceled'],
+    enum: ['upcoming', 'pickedup', 'completed', 'canceled'],
     default: 'upcoming'
   },
   vehicleType: {
@@ -36,11 +48,27 @@ const bookingSchema = new mongoose.Schema({
     type: String,
     default: 'Cash to Driver'
   },
+  assignedVendor: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Vendor',
+    default: null
+  },
+  assignedDriver: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Driver',
+    default: null
+  },
   date: {
     type: Date,
     required: true,
     default: Date.now
   }
 }, { timestamps: true });
+
+// Indexes for tenant-scoped queries
+bookingSchema.index({ tenant: 1, date: -1 });
+bookingSchema.index({ tenant: 1, status: 1 });
+bookingSchema.index({ tenant: 1, assignedVendor: 1 });
+bookingSchema.index({ tenant: 1, assignedDriver: 1 });
 
 module.exports = mongoose.model('Booking', bookingSchema);

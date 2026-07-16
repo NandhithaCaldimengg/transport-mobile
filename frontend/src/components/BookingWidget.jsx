@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Calendar, Clock, MapPin, Minus, Plus, ChevronLeft, CheckCircle2, CheckCircle, Users, Briefcase } from 'lucide-react';
+import PlaceAutocomplete from './PlaceAutocomplete';
 
 const vehicles = [
   { id: 'cab', name: 'Standard Cab', price: 45, icon: '🚗', description: 'Affordable everyday rides', seats: 4, luggage: 2 },
@@ -21,9 +22,29 @@ const BookingWidget = ({ onClose }) => {
   const [paymentMethod, setPaymentMethod] = useState('Cash to Driver');
   const [isLoading, setIsLoading] = useState(false);
   const [userLocation, setUserLocation] = useState('');
+  const [selectedSeat, setSelectedSeat] = useState('');
+  const [bookedSeats, setBookedSeats] = useState([]);
+  const [loadingSeats, setLoadingSeats] = useState(false);
+  const [createdBooking, setCreatedBooking] = useState(null);
+  
   const [savedPaymentMethods, setSavedPaymentMethods] = useState([]);
   const [directions, setDirections] = useState(null);
   const [loadingDirections, setLoadingDirections] = useState(false);
+
+  // Fetch booked seats when vehicle is selected
+  useEffect(() => {
+    if (selectedVehicle && step === 2.5) {
+      setLoadingSeats(true);
+      fetch(`http://localhost:5004/api/bookings/booked-seats?vehicleType=${encodeURIComponent(selectedVehicle.name)}`)
+        .then(res => res.json())
+        .then(data => {
+          setBookedSeats(Array.isArray(data) ? data : []);
+          setSelectedSeat('');
+        })
+        .catch(err => console.error(err))
+        .finally(() => setLoadingSeats(false));
+    }
+  }, [selectedVehicle, step]);
 
   // Fetch directions when pickup or destination changes
   useEffect(() => {
@@ -79,6 +100,12 @@ const BookingWidget = ({ onClose }) => {
       alert('Please enter pickup and destination locations.');
       return;
     }
+
+    // If already logged in, proceed to vehicle selection step
+    if (sessionStorage.getItem('calRideUser')) {
+      setStep(2);
+      return;
+    }
     
     // Find sign-in button in document and highlight it
     const signInBtn = document.querySelector('.btn-signin');
@@ -123,7 +150,7 @@ const BookingWidget = ({ onClose }) => {
 
   const handleVehicleSelect = (vehicle) => {
     setSelectedVehicle(vehicle);
-    setStep(3);
+    setStep(2.5);
   };
 
   const handleBook = async () => {
@@ -141,11 +168,16 @@ const BookingWidget = ({ onClose }) => {
           date: isNaN(dateTime.getTime()) ? new Date() : dateTime,
           vehicleType: selectedVehicle.name,
           price: selectedVehicle.price,
-          paymentMethod
+          paymentMethod,
+          selectedSeat,
+          passengerName: sessionStorage.getItem('calRideUser') || 'Employee'
         })
       });
 
       if (response.ok) {
+        const data = await response.json();
+        setCreatedBooking(data);
+        window.dispatchEvent(new Event('bookingsUpdated'));
         setStep(4);
       } else {
         alert('Failed to create booking.');
@@ -165,13 +197,41 @@ const BookingWidget = ({ onClose }) => {
 
   if (step === 4) {
     return (
-      <div className="booking-widget" style={{ textAlign: 'center', padding: '3rem 1rem' }}>
+      <div className="booking-widget" style={{ textAlign: 'center', padding: '2rem 1rem' }}>
         <CheckCircle size={64} color="#10b981" style={{ margin: '0 auto 1.5rem' }} />
         <h2 style={{ marginBottom: '1rem' }}>Booking Confirmed!</h2>
-        <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>
+        <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem', fontSize: '0.92rem' }}>
           Your ride from <strong>{pickup}</strong> to <strong>{destination}</strong> has been successfully booked.
           <br/>Payment: <strong>{paymentMethod}</strong>
         </p>
+
+        {createdBooking && (
+          <div style={{
+            background: '#f9fafb',
+            border: '1px solid var(--border-color)',
+            borderRadius: '16px',
+            padding: '1.25rem',
+            marginBottom: '2rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.6rem',
+            maxWidth: '350px',
+            margin: '0 auto 2rem auto',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+              <span style={{ color: '#6b7280' }}>Booking ID:</span>
+              <strong style={{ color: '#111827', fontFamily: 'monospace', fontSize: '0.95rem' }}>{createdBooking.bookingId}</strong>
+            </div>
+            {createdBooking.selectedSeat && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                <span style={{ color: '#6b7280' }}>Selected Seat:</span>
+                <strong style={{ color: '#10b981', fontWeight: '800' }}>{createdBooking.selectedSeat}</strong>
+              </div>
+            )}
+          </div>
+        )}
+
         <button 
           onClick={handleFinish}
           style={{ background: 'var(--bg-dark)', color: 'white', border: 'none', padding: '0.75rem 2rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '1rem' }}
@@ -264,6 +324,125 @@ const BookingWidget = ({ onClose }) => {
     );
   }
 
+  if (step === 2.5) {
+    const seatCount = selectedVehicle?.seats || 4;
+    const seatsArray = Array.from({ length: seatCount }, (_, i) => `Seat ${i + 1}`);
+
+    return (
+      <div className="booking-widget">
+        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1.5rem', gap: '0.5rem' }}>
+          <button onClick={() => setStep(2)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+            <ChevronLeft size={24} />
+          </button>
+          <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Select Seat for {selectedVehicle?.name}</h3>
+        </div>
+
+        <div style={{ marginBottom: '1.5rem', padding: '1rem', background: 'var(--bg-light)', borderRadius: '8px', fontSize: '0.9rem' }}>
+          <span style={{ color: 'var(--text-muted)' }}>Vehicle Capacity:</span> <strong>{seatCount} Seats</strong>
+        </div>
+
+        {loadingSeats ? (
+          <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>Loading seats...</div>
+        ) : (
+          <div style={{ marginBottom: '2rem' }}>
+            <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
+              Choose an available seat. Red seats are already booked.
+            </p>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: seatCount <= 4 ? 'repeat(2, 1fr)' : 'repeat(3, 1fr)',
+              gap: '1rem',
+              maxHeight: '260px',
+              overflowY: 'auto',
+              padding: '0.5rem'
+            }}>
+              {seatsArray.map(seat => {
+                const isBooked = bookedSeats.includes(seat);
+                const isSelected = selectedSeat === seat;
+
+                let bg = 'white';
+                let border = '1px solid var(--border-color)';
+                let color = 'var(--text-dark)';
+                let cursor = 'pointer';
+
+                if (isBooked) {
+                  bg = '#fee2e2';
+                  border = '1px solid #fecaca';
+                  color = '#dc2626';
+                  cursor = 'not-allowed';
+                } else if (isSelected) {
+                  bg = '#fbbf24';
+                  border = '1px solid #fbbf24';
+                  color = '#000000';
+                }
+
+                return (
+                  <button
+                    key={seat}
+                    disabled={isBooked}
+                    onClick={() => setSelectedSeat(seat)}
+                    style={{
+                      background: bg,
+                      border: border,
+                      color: color,
+                      padding: '1rem 0.5rem',
+                      borderRadius: '12px',
+                      cursor: cursor,
+                      fontWeight: 'bold',
+                      fontSize: '0.9rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '0.25rem',
+                      transition: 'all 0.15s ease',
+                      boxShadow: isSelected ? '0 4px 10px rgba(251, 191, 38, 0.25)' : 'none'
+                    }}
+                    onMouseOver={(e) => {
+                      if (!isBooked && !isSelected) {
+                        e.currentTarget.style.borderColor = '#fbbf24';
+                        e.currentTarget.style.background = '#fffbeb';
+                      }
+                    }}
+                    onMouseOut={(e) => {
+                      if (!isBooked && !isSelected) {
+                        e.currentTarget.style.borderColor = 'var(--border-color)';
+                        e.currentTarget.style.background = 'white';
+                      }
+                    }}
+                  >
+                    <span style={{ fontSize: '1.25rem' }}>💺</span>
+                    <span>{seat}</span>
+                    {isBooked && <span style={{ fontSize: '0.65rem', fontWeight: '700', textTransform: 'uppercase' }}>Booked</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <button
+          onClick={() => setStep(3)}
+          disabled={!selectedSeat}
+          style={{
+            width: '100%',
+            background: selectedSeat ? 'var(--bg-dark)' : '#d1d5db',
+            color: selectedSeat ? 'white' : '#9ca3af',
+            border: 'none',
+            padding: '1rem',
+            borderRadius: '8px',
+            cursor: selectedSeat ? 'pointer' : 'not-allowed',
+            fontWeight: 'bold',
+            fontSize: '1.1rem',
+            transition: 'background 0.2s'
+          }}
+        >
+          {selectedSeat ? `Continue with ${selectedSeat}` : 'Choose a Seat to Continue'}
+        </button>
+      </div>
+    );
+  }
+
   if (step === 2) {
     return (
       <div className="booking-widget">
@@ -338,15 +517,12 @@ const BookingWidget = ({ onClose }) => {
       <div className="widget-form">
         <div className="form-group">
           <label>From</label>
-          <div className="input-with-icon">
-            <MapPin size={16} color="#aaa" />
-            <input 
-              type="text" 
-              placeholder="Address, airport, hotel, ..." 
-              value={pickup}
-              onChange={(e) => setPickup(e.target.value)}
-            />
-          </div>
+          <PlaceAutocomplete
+            placeholder="Address, airport, hotel, ..."
+            value={pickup}
+            onChange={(val) => setPickup(val)}
+            required={true}
+          />
           {userLocation && (
             <div 
               style={{ fontSize: '0.8rem', color: '#10b981', marginTop: '0.5rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.25rem', fontWeight: 500 }}
@@ -358,15 +534,12 @@ const BookingWidget = ({ onClose }) => {
         </div>
         <div className="form-group">
           <label>To</label>
-          <div className="input-with-icon">
-            <MapPin size={16} color="#aaa" />
-            <input 
-              type="text" 
-              placeholder="Address, airport, hotel, ..." 
-              value={destination}
-              onChange={(e) => setDestination(e.target.value)}
-            />
-          </div>
+          <PlaceAutocomplete
+            placeholder="Address, airport, hotel, ..."
+            value={destination}
+            onChange={(val) => setDestination(val)}
+            required={true}
+          />
           {userLocation && (
             <div 
               style={{ fontSize: '0.8rem', color: '#10b981', marginTop: '0.5rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.25rem', fontWeight: 500 }}

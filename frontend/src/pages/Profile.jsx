@@ -32,7 +32,7 @@ const Profile = () => {
       }
     };
 
-    const storedUser = localStorage.getItem('calRideUser');
+    const storedUser = sessionStorage.getItem('calRideUser');
     if (storedUser) {
       fetchProfileData(storedUser);
     } else {
