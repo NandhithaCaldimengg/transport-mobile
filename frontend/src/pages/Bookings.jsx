@@ -4,7 +4,7 @@ import {
   Briefcase, User, Truck, Loader2, ChevronRight, Bell
 } from 'lucide-react';
 
-const API = 'http://localhost:5004/api';
+const API = `${window.API_BASE_URL || 'http://localhost:5004'}/api`;
 
 const Bookings = () => {
   const [userName, setUserName] = useState('User');
@@ -133,8 +133,8 @@ const Bookings = () => {
   const handleDriverComplete= (id) => patchBooking(id, { status: 'completed' }, '🏁 Ride completed. Vendor notified!');
 
   // ── tab data ─────────────────────────────────────────────────────
-  const TABS = userRole === 'driver'
-    ? ['upcoming', 'pickedup', 'completed']
+  const TABS = (userRole === 'driver' || userRole === 'vendor')
+    ? ['upcoming', 'pickedup', 'completed', 'cancelled']
     : ['upcoming', 'completed', 'cancelled'];
 
   const getTabRides = () => rides.filter(r => {
@@ -361,8 +361,8 @@ const Bookings = () => {
 
                   {/* ─── Action buttons ─── */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flexShrink: 0, minWidth: '120px' }}>
-                    {/* DRIVER actions */}
-                    {userRole === 'driver' && ride.status === 'upcoming' && (
+                    {/* DRIVER / VENDOR actions */}
+                    {(userRole === 'driver' || userRole === 'vendor') && ride.status === 'upcoming' && (
                       <>
                         <button onClick={() => handleDriverPickup(ride._id)} style={btnStyle('#2563eb')}>
                           <Truck size={14} /> Picked Up
@@ -372,27 +372,25 @@ const Bookings = () => {
                         </button>
                       </>
                     )}
-                    {userRole === 'driver' && ride.status === 'pickedup' && (
+                    {(userRole === 'driver' || userRole === 'vendor') && ride.status === 'pickedup' && (
                       <button onClick={() => handleDriverComplete(ride._id)} style={btnStyle('#10b981')}>
                         <CheckCircle size={14} /> Drop Off
                       </button>
                     )}
 
                     {/* PASSENGER Track Ride */}
-                    {userRole === 'passenger' && 
+                    {(userRole === 'passenger' || userRole === 'superadmin') && 
                      (ride.status === 'upcoming' || ride.status === 'pickedup') && (
                       <button 
                         onClick={() => setSelectedTrackingRide(ride)} 
                         style={btnStyle('#10b981', '#f0fdf4', '#86efac')}
                       >
-                        📡 Track Ride
+                        Track Ride
                       </button>
                     )}
 
-                    {/* PASSENGER cancel — only visible to the specific employee who booked it */}
-                    {userRole === 'passenger' && 
-                     ride.status === 'upcoming' && 
-                     String(ride.passengerName || '').toLowerCase() === String(sessionStorage.getItem('calRideUser') || '').toLowerCase() && (
+                    {/* Cancel booking — visible on any upcoming ride */}
+                    {ride.status === 'upcoming' && (
                       <button onClick={() => handleCancelRide(ride._id)} style={btnStyle('#dc2626', '#fef2f2', '#fee2e2')}>
                         <XCircle size={14} /> Cancel
                       </button>
@@ -426,7 +424,7 @@ const LiveTrackingModal = ({ ride, onClose }) => {
     let active = true;
     const fetchLocation = async () => {
       try {
-        const res = await fetch(`http://localhost:5004/api/bookings/${ride._id}/track`);
+        const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/bookings/${ride._id}/track`);
         if (!res.ok) throw new Error('API failed');
         const data = await res.json();
         if (active) {

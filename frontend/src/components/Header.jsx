@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { User, LogOut, ChevronDown, Settings as SettingsIcon, Bell } from 'lucide-react';
+import { User, LogOut, ChevronDown, Settings as SettingsIcon, Bell, Menu, X } from 'lucide-react';
 import { MODULE_REGISTRY, loadPrefsForType } from '../modules';
 
 // ── Shorthand: is module visible? ─────────────────────────────────
@@ -20,6 +20,7 @@ const Header = () => {
   const [userName, setUserName] = useState('User');
   const [userPhoto, setUserPhoto] = useState(null);
   const [prefs, setPrefs] = useState(loadPrefs);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   // Dynamic live notifications states
   const [notifications, setNotifications] = useState([]);
@@ -56,7 +57,7 @@ const Header = () => {
     const uid = getUserId();
     if (!uid) return;
     try {
-      const res = await fetch(`http://localhost:5004/api/notifications?userId=${uid}&role=${userRole}`);
+      const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/notifications?userId=${uid}&role=${userRole}`);
       if (res.ok) {
         const data = await res.json();
         setNotifications(Array.isArray(data) ? data : []);
@@ -70,7 +71,7 @@ const Header = () => {
     const uid = getUserId();
     if (!uid) return;
     try {
-      const res = await fetch('http://localhost:5004/api/notifications/read-all', {
+      const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/notifications/read-all`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId: uid, role: userRole })
@@ -93,6 +94,7 @@ const Header = () => {
   // Re-read prefs when path changes (e.g. after login/logout) or Settings saves them
   useEffect(() => {
     setPrefs(loadPrefs());
+    setIsSidebarOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -102,6 +104,21 @@ const Header = () => {
     };
     window.addEventListener('modulePrefsChanged', refresh);
     return () => window.removeEventListener('modulePrefsChanged', refresh);
+  }, []);
+
+  useEffect(() => {
+    const username = sessionStorage.getItem('calRideUser');
+    if (username) {
+      fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/user-role/${username}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.role) {
+            sessionStorage.setItem('calRideUserRole', data.role);
+            setUserRole(data.role);
+          }
+        })
+        .catch(err => console.error('Error fetching role in header:', err));
+    }
   }, []);
 
   useEffect(() => {
@@ -138,25 +155,44 @@ const Header = () => {
   })();
 
   // Nav modules: only those with inNav:true, visible in prefs
-  const isSuperAdmin = userRole === 'passenger';
+  const isSuperAdmin = userRole === 'superadmin';
 
   const navModules = MODULE_REGISTRY.filter(
-    (m) => m.inNav && vis(prefs, m.key)
+    (m) => m.inNav && (isSuperAdmin ? true : vis(prefs, m.key))
   );
 
   // Settings module (used for dropdown)
-  // Superadmin (passenger) always sees Settings regardless of prefs
+  // Superadmin always sees Settings regardless of prefs
   const settingsModule = MODULE_REGISTRY.find((m) => m.key === 'settings');
-  const showSettings = settingsModule && vis(prefs, 'settings');
+  const showSettings = settingsModule && (isSuperAdmin ? true : vis(prefs, 'settings'));
 
   return (
-    <header className="header">
-      <div className="header-inner">
+    <>
+      <header className="header">
+        <div className="header-inner">
 
-        {/* Logo */}
-        <div className="header-logo">
-          one<span style={{ color: 'var(--accent-yellow)' }}>mile</span>
-        </div>
+          {/* Hamburger Menu Icon (Mobile Only) */}
+          <button 
+            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+            className="header-hamburger"
+            aria-label="Toggle Menu"
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              padding: '6px',
+              color: 'var(--text-dark)',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            {isSidebarOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
+
+          {/* Logo */}
+          <div className="header-logo">
+            one<span style={{ color: 'var(--accent-yellow)' }}>mile</span>
+          </div>
 
         {/* Centre navigation — auto-generated from MODULE_REGISTRY */}
         <nav className="header-nav">
@@ -251,6 +287,17 @@ const Header = () => {
                 </div>
               )}
               <span style={{ fontWeight: '500', fontSize: '0.88rem' }}>Hi, {displayName}</span>
+              <span style={{
+                fontSize: '0.68rem',
+                background: 'var(--accent-yellow, #fbbf24)',
+                color: '#111',
+                padding: '0.15rem 0.45rem',
+                borderRadius: '8px',
+                fontWeight: '800',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                marginLeft: '0.4rem'
+              }}>{userRole}</span>
               <ChevronDown size={14} color="#9ca3af" />
             </div>
 
@@ -289,6 +336,82 @@ const Header = () => {
 
       </div>
     </header>
+
+    {/* Sidebar Drawer for Mobile Navigation */}
+    {isSidebarOpen && (
+      <>
+        {/* Backdrop Scrim */}
+        <div 
+          onClick={() => setIsSidebarOpen(false)}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0,0,0,0.4)',
+            zIndex: 9999,
+            backdropFilter: 'blur(2px)'
+          }}
+        />
+        {/* Sidebar Drawer */}
+        <div 
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: '280px',
+            height: '100vh',
+            background: 'var(--card-bg)',
+            boxShadow: '4px 0 25px rgba(0,0,0,0.15)',
+            zIndex: 10000,
+            display: 'flex',
+            flexDirection: 'column',
+            padding: '2rem 1.5rem',
+            animation: 'slideIn 0.25s ease-out',
+            borderRight: '1px solid var(--border-color)'
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
+            <div className="header-logo" style={{ fontSize: '1.5rem' }}>
+              one<span style={{ color: 'var(--accent-yellow)' }}>mile</span>
+            </div>
+            <button 
+              onClick={() => setIsSidebarOpen(false)}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-dark)' }}
+            >
+              <X size={22} />
+            </button>
+          </div>
+          
+          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            {navModules.map(({ key, label, path, icon: Icon }) => (
+              <NavLink
+                key={key}
+                to={path}
+                onClick={() => setIsSidebarOpen(false)}
+                className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.75rem',
+                  padding: '0.85rem 1.25rem',
+                  borderRadius: '12px',
+                  fontWeight: '600',
+                  fontSize: '0.95rem',
+                  width: '100%',
+                  color: 'var(--text-dark)',
+                  transition: 'all 0.2s'
+                }}
+              >
+                <Icon size={18} /> {label}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
+      </>
+    )}
+  </>
   );
 };
 

@@ -158,9 +158,11 @@ const AppContent = () => {
     }
   }, [isLoggedIn, location.pathname, navigate]);
 
+  const defaultRoute = (userRole === 'vendor' || userRole === 'driver') ? '/bookings' : '/dashboard';
+
   if (location.pathname === '/login') {
     if (isLoggedIn) {
-      return <Navigate to="/bookings" replace />;
+      return <Navigate to={defaultRoute} replace />;
     } else {
       return <Login />;
     }
@@ -168,7 +170,7 @@ const AppContent = () => {
 
   if (location.pathname === '/') {
     if (isLoggedIn) {
-      return <Navigate to={`/bookings${location.search}`} replace />;
+      return <Navigate to={`${defaultRoute}${location.search}`} replace />;
     } else {
       return <Landing />;
     }
@@ -194,9 +196,22 @@ const AppContent = () => {
           border: '1px solid var(--border-color)',
         }}>
           <div style={{ zIndex: 1 }}>
-            <h1 style={{ fontSize: '2.1rem', fontWeight: '700', color: 'var(--text-dark)', margin: '0 0 0.3rem 0' }}>
-              Hello, {userName}!&nbsp;<span style={{ fontSize: '1.8rem' }}>👋</span>
-            </h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', margin: '0 0 0.5rem 0' }}>
+              <h1 style={{ fontSize: '2.1rem', fontWeight: '700', color: 'var(--text-dark)', margin: 0 }}>
+                Hello, {userName}!&nbsp;<span style={{ fontSize: '1.8rem' }}>👋</span>
+              </h1>
+              <span style={{
+                fontSize: '0.75rem',
+                background: 'var(--accent-yellow, #fbbf24)',
+                color: '#111',
+                padding: '0.25rem 0.75rem',
+                borderRadius: '20px',
+                fontWeight: '800',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                boxShadow: '0 2px 5px rgba(251,191,36,0.2)'
+              }}>{userRole}</span>
+            </div>
             {userRole === 'vendor' ? (
               <>
                 <p style={{ fontSize: '1.25rem', fontWeight: '500', color: 'var(--text-dark)', margin: '0 0 0.75rem 0' }}>Vendor Partner Portal</p>

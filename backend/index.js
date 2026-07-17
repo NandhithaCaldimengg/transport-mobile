@@ -195,12 +195,23 @@ app.post('/api/payment-methods', async (req, res) => {
 // GET booked seats for a vehicle type
 app.get('/api/bookings/booked-seats', async (req, res) => {
   try {
-    const { vehicleType } = req.query;
-    const activeBookings = await Booking.find({
+    const { vehicleType, date } = req.query;
+    const filter = {
       tenant: 'ems_transport',
       vehicleType,
       status: { $in: ['upcoming', 'pickedup'] }
-    });
+    };
+    if (date) {
+      const d = new Date(date);
+      if (!isNaN(d.getTime())) {
+        const startOfDay = new Date(d);
+        startOfDay.setHours(0, 0, 0, 0);
+        const endOfDay = new Date(d);
+        endOfDay.setHours(23, 59, 59, 999);
+        filter.date = { $gte: startOfDay, $lte: endOfDay };
+      }
+    }
+    const activeBookings = await Booking.find(filter);
     const bookedSeats = activeBookings.map(b => b.selectedSeat).filter(Boolean);
     res.json(bookedSeats);
   } catch (err) {
@@ -293,6 +304,26 @@ app.get('/api/bookings/:id/track', async (req, res) => {
 app.post('/api/bookings', async (req, res) => {
   try {
     const { pickup, destination, passengers, date, vehicleType, price, paymentMethod, passengerName, selectedSeat } = req.body;
+    
+    // Check if the seat is already booked for this vehicle on this day
+    if (selectedSeat) {
+      const d = new Date(date || new Date());
+      const startOfDay = new Date(d);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(d);
+      endOfDay.setHours(23, 59, 59, 999);
+
+      const seatTaken = await Booking.findOne({
+        tenant: 'ems_transport',
+        vehicleType,
+        selectedSeat,
+        date: { $gte: startOfDay, $lte: endOfDay },
+        status: { $in: ['upcoming', 'pickedup'] }
+      });
+      if (seatTaken) {
+        return res.status(400).json({ error: `Seat ${selectedSeat} is already booked for this vehicle on this day.` });
+      }
+    }
     
     // Find the vehicle by its name to identify the owner vendor
     const vehicle = await Vehicle.findOne({ tenant: 'ems_transport', name: vehicleType });
@@ -861,7 +892,12 @@ app.get('/api/user-role/:username', async (req, res) => {
     // Check Vendor
     const vendor = await Vendor.findOne({
       tenant: 'ems_transport',
-      $or: [{ username: new RegExp(`^${username}$`, 'i') }, { email: new RegExp(`^${username}$`, 'i') }]
+      $or: [
+        { username: new RegExp(`^${username}$`, 'i') },
+        { email: new RegExp(`^${username}$`, 'i') },
+        { username: new RegExp(`^${username}`, 'i') },
+        { name: new RegExp(`^${username}`, 'i') }
+      ]
     });
     if (vendor) {
       return res.json({ role: 'vendor', id: String(vendor._id) });
@@ -870,16 +906,111 @@ app.get('/api/user-role/:username', async (req, res) => {
     // Check Driver
     const driver = await Driver.findOne({
       tenant: 'ems_transport',
-      $or: [{ username: new RegExp(`^${username}$`, 'i') }, { email: new RegExp(`^${username}$`, 'i') }]
+      $or: [
+        { username: new RegExp(`^${username}$`, 'i') },
+        { email: new RegExp(`^${username}$`, 'i') },
+        { username: new RegExp(`^${username}`, 'i') },
+        { name: new RegExp(`^${username}`, 'i') }
+      ]
     });
     if (driver) {
       return res.json({ role: 'driver', id: String(driver._id) });
+    }
+    
+    // Check EMS database for candidate details and role
+    try {
+      const emsNewDb = mongoose.connection.useDb('ems_new');
+      const orgs = await emsNewDb.collection('organizations').find({}).toArray();
+      
+      for (const org of orgs) {
+        const tenantId = org.tenantId;
+        if (!tenantId) continue;
+        const dbName = `ems_tenant_${tenantId.toLowerCase().trim()}`;
+        const tenantDb = mongoose.connection.useDb(dbName);
+        
+        const candidates = await tenantDb.collection('candidates').find({}).toArray();
+        const candidate = candidates.find(c => {
+          const fullName = `${c.firstName || ''} ${c.lastName || ''}`.trim().toLowerCase();
+          const email = (c.emailId || '').toLowerCase();
+          const offEmail = (c.officialEmail || '').toLowerCase();
+          const fName = (c.firstName || '').toLowerCase();
+          const lName = (c.lastName || '').toLowerCase();
+          return fullName === username || fName === username || lName === username || email === username || offEmail === username;
+        });
+        
+        if (candidate) {
+          let emsRole = (candidate.role || 'EMPLOYEE').toLowerCase();
+          if (emsRole === 'owner' || emsRole === 'admin') {
+            emsRole = 'superadmin';
+          }
+          return res.json({ role: emsRole, id: null });
+        }
+      }
+    } catch (dbErr) {
+      console.error('Error fetching EMS candidate role:', dbErr);
     }
     
     // Default to passenger
     res.json({ role: 'passenger', id: null });
   } catch (err) {
     res.status(500).json({ error: 'Failed to look up user role' });
+  }
+});
+
+// GET dashboard summary stats
+app.get('/api/dashboard/stats', async (req, res) => {
+  try {
+    // 1. Bookings stats
+    const totalBookings = await Booking.countDocuments({ tenant: 'ems_transport' });
+    const upcomingBookings = await Booking.countDocuments({ tenant: 'ems_transport', status: 'upcoming' });
+    const completedBookings = await Booking.countDocuments({ tenant: 'ems_transport', status: 'completed' });
+    const cancelledBookings = await Booking.countDocuments({ tenant: 'ems_transport', status: 'cancelled' });
+    
+    // Sum of completed ride prices for revenue
+    const completedRides = await Booking.find({ tenant: 'ems_transport', status: 'completed' });
+    const totalRevenue = completedRides.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
+
+    // 2. Vehicles stats
+    const totalVehicles = await Vehicle.countDocuments({ tenant: 'ems_transport', isActive: true });
+    const vehiclesList = await Vehicle.find({ tenant: 'ems_transport', isActive: true });
+    const vehicleCategories = {};
+    vehiclesList.forEach(v => {
+      const cat = v.category || 'Standard';
+      vehicleCategories[cat] = (vehicleCategories[cat] || 0) + 1;
+    });
+
+    // 3. Vendors stats
+    const totalVendors = await Vendor.countDocuments({ tenant: 'ems_transport', isActive: true });
+
+    // 4. Drivers stats
+    const totalDrivers = await Driver.countDocuments({ tenant: 'ems_transport', isActive: true });
+
+    // 5. All Bookings
+    const allBookings = await Booking.find({ tenant: 'ems_transport' })
+      .sort({ date: -1 });
+
+    res.json({
+      bookings: {
+        total: totalBookings,
+        upcoming: upcomingBookings,
+        completed: completedBookings,
+        cancelled: cancelledBookings,
+        revenue: totalRevenue
+      },
+      vehicles: {
+        total: totalVehicles,
+        categories: vehicleCategories
+      },
+      vendors: {
+        total: totalVendors
+      },
+      drivers: {
+        total: totalDrivers
+      },
+      allBookings
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch dashboard statistics: ' + err.message });
   }
 });
 

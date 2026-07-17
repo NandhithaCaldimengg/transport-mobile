@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 
+window.API_BASE_URL = window.location.hostname === 'localhost' 
+  ? 'http://localhost:5004' 
+  : `${window.location.protocol}//${window.location.hostname}:5004`;
+
 // Apply dark mode on application startup
 if (localStorage.getItem('calRideDarkMode') === 'true') {
   document.body.classList.add('dark-mode');

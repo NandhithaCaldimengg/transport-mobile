@@ -948,3 +948,163 @@ body.dark-mode button[style*="background: white"] {
   animation: pulseHighlight 0.8s infinite alternate;
 }
 
+/* Desktop Styles */
+.header-hamburger {
+  display: none !important;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   MOBILE RESPONSIVENESS OVERRIDES
+   ───────────────────────────────────────────────────────────────────── */
+
+@media (max-width: 1024px) {
+  /* Landing Hero */
+  .hero-section {
+    gap: 2rem !important;
+    padding: 3rem 1.5rem !important;
+  }
+  .hero-content h1 {
+    font-size: 2.2rem !important;
+  }
+}
+
+@media (max-width: 900px) {
+  /* Login Screen Stacking */
+  div[style*="min-height: '100vh'"] {
+    flex-direction: column !important;
+  }
+  
+  /* Hide the black mockup banner on mobile for clean form view */
+  div[style*="background: '#000000'"][style*="padding: '6rem 8rem'"] {
+    display: none !important;
+  }
+
+  div[style*="width: '50%'"] {
+    width: 100% !important;
+    padding: 2.5rem 1.5rem !important;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Global app layout padding adjustment */
+  div[style*="padding: '1.5rem 5% 3rem 5%'"] {
+    padding: 1rem 3% 2rem 3% !important;
+  }
+
+  /* Main Navigation Header Hamburger Overrides */
+  .header-hamburger {
+    display: flex !important;
+  }
+  .header-inner {
+    padding: 0 1rem !important;
+    height: 60px !important;
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+  }
+  .header-logo {
+    font-size: 1.25rem !important;
+    margin-right: auto !important;
+    margin-left: 0.75rem !important;
+  }
+  .header-nav {
+    display: none !important;
+  }
+  .header-right {
+    width: auto !important;
+    margin-top: 0 !important;
+    gap: 0.75rem !important;
+  }
+
+  /* Landing Page Header */
+  .landing-header-inner {
+    padding: 1rem !important;
+    flex-direction: column !important;
+    gap: 1rem !important;
+  }
+  .landing-nav {
+    width: 100% !important;
+    overflow-x: auto !important;
+    justify-content: flex-start !important;
+    padding-bottom: 0.5rem !important;
+    gap: 1.25rem !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .landing-nav a, .nav-dropdown, .btn-signin {
+    flex-shrink: 0 !important;
+  }
+
+  /* Landing Hero layout */
+  .hero-section {
+    flex-direction: column !important;
+    padding: 2rem 1rem !important;
+    gap: 2.5rem !important;
+  }
+  .hero-content {
+    max-width: 100% !important;
+  }
+  .hero-image {
+    display: flex !important;
+    justify-content: center !important;
+  }
+  .hero-image img {
+    min-height: auto !important;
+    max-height: 280px !important;
+    object-fit: contain !important;
+  }
+
+  /* Booking Widget Form Rows */
+  .form-row {
+    flex-direction: column !important;
+    gap: 0.75rem !important;
+  }
+  .form-group.half {
+    width: 100% !important;
+  }
+
+  /* App.jsx Hero Banner Overlay Fixes */
+  div[style*="min-height: '220px'"] {
+    min-height: auto !important;
+    padding: 1.75rem 1.5rem !important;
+    background: var(--card-bg) !important;
+  }
+  img[src="/white_taxi.jpg"] {
+    display: none !important; /* Hide overlay taxi image so text is readable */
+  }
+
+  /* Take it Easy Promo Banner on Bookings Page */
+  div[style*="background: '#000000'"][style*="min-height: '240px'"] {
+    flex-direction: column !important;
+    min-height: auto !important;
+    padding: 1.75rem 1.5rem !important;
+  }
+  div[style*="margin-right: '-3.5rem'"] {
+    display: none !important; /* Hide phone mockups and QR scanners on small screens */
+  }
+
+  /* Dashboard Filters Grid */
+  div[style*="display: 'grid'"][style*="gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))'"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Flex row layout utilities helper overrides */
+  div[style*="display: 'flex'"][style*="gap: '2rem'"] {
+    flex-direction: column !important;
+    gap: 1.5rem !important;
+  }
+  div[style*="display: 'flex'"][style*="gap: '1.5rem'"] {
+    flex-direction: column !important;
+  }
+  div[style*="display: 'flex'"][style*="justify-content: 'space-between'"] {
+    flex-direction: column !important;
+    gap: 0.75rem !important;
+    align-items: flex-start !important;
+  }
+  
+  @keyframes slideIn {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(0); }
+  }
+}
+
+

@@ -28,7 +28,7 @@ const Vendors = () => {
   const fetchVendors = async () => {
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:5004/api/vendors');
+      const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/vendors`);
       if (!response.ok) throw new Error('Failed to fetch vendors');
       const data = await response.json();
       setVendors(data);
@@ -77,8 +77,8 @@ const Vendors = () => {
     e.preventDefault();
     setError('');
     const url = modalType === 'add' 
-      ? 'http://localhost:5004/api/vendors' 
-      : `http://localhost:5004/api/vendors/${currentVendorId}`;
+      ? `${window.API_BASE_URL || 'http://localhost:5004'}/api/vendors` 
+      : `${window.API_BASE_URL || 'http://localhost:5004'}/api/vendors/${currentVendorId}`;
     const method = modalType === 'add' ? 'POST' : 'PUT';
     
     // Validate password for new vendors
@@ -114,7 +114,7 @@ const Vendors = () => {
     }
 
     try {
-      const response = await fetch(`http://localhost:5004/api/vendors/${id}`, {
+      const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/vendors/${id}`, {
         method: 'DELETE',
       });
 

@@ -22,7 +22,7 @@ const Login = () => {
 
     try {
       // First try to authenticate against vendor/driver credentials on the backend
-      const response = await fetch('http://localhost:5004/api/login', {
+      const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -40,10 +40,10 @@ const Login = () => {
         if (data.user.email) {
           sessionStorage.setItem('calRideUserEmail', data.user.email);
         }
-        navigate('/bookings');
+        navigate('/');
       } else {
         // Look up the role dynamically
-        const roleRes = await fetch(`http://localhost:5004/api/user-role/${encodeURIComponent(username.trim())}`);
+        const roleRes = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/user-role/${encodeURIComponent(username.trim())}`);
         if (roleRes.ok) {
           const roleData = await roleRes.json();
           // If it resolved to vendor/driver, but password auth failed, throw invalid password
@@ -55,7 +55,7 @@ const Login = () => {
           sessionStorage.setItem('calRideUser', username.trim());
           sessionStorage.setItem('calRideUserRole', 'passenger');
           sessionStorage.removeItem('calRideVendorId');
-          navigate('/bookings');
+          navigate('/');
         } else {
           throw new Error('Login failed');
         }

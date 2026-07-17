@@ -14,7 +14,7 @@ const Billing = () => {
 
   const fetchAddresses = async () => {
     try {
-      const response = await fetch('http://localhost:5004/api/billing-addresses');
+      const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/billing-addresses`);
       if (response.ok) {
         setAddresses(await response.json());
       }
@@ -25,7 +25,7 @@ const Billing = () => {
 
   const fetchPaymentMethods = async () => {
     try {
-      const response = await fetch('http://localhost:5004/api/payment-methods');
+      const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/payment-methods`);
       if (response.ok) {
         setPaymentMethods(await response.json());
       }
@@ -48,7 +48,7 @@ const Billing = () => {
     
     setIsLoadingAddress(true);
     try {
-      const response = await fetch('http://localhost:5004/api/billing-addresses', {
+      const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/billing-addresses`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newAddress)
@@ -77,7 +77,7 @@ const Billing = () => {
     
     setIsLoadingPayment(true);
     try {
-      const response = await fetch('http://localhost:5004/api/payment-methods', {
+      const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/payment-methods`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newPayment)

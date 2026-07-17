@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Search, Trash2, Edit3, Phone, Mail, FileText, User, Lock, Key, X, Check, Loader2, Car } from 'lucide-react';
 
-const API = 'http://localhost:5004/api/drivers';
-const VEHICLES_API = 'http://localhost:5004/api/vehicles';
+const API = `${window.API_BASE_URL || 'http://localhost:5004'}/api/drivers`;
+const VEHICLES_API = `${window.API_BASE_URL || 'http://localhost:5004'}/api/vehicles`;
 
 const TransportPersonnel = () => {
   const [drivers, setDrivers] = useState([]);

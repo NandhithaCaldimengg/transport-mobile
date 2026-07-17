@@ -12,7 +12,7 @@ const Profile = () => {
   useEffect(() => {
     const fetchProfileData = async (name) => {
       try {
-        const response = await fetch(`http://localhost:5004/api/profile/${encodeURIComponent(name)}`);
+        const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/profile/${encodeURIComponent(name)}`);
         if (response.ok) {
           const data = await response.json();
           setUserName(data.name || name);

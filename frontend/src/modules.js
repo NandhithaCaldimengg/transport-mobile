@@ -19,11 +19,12 @@
  *                (useful for Settings which lives in the dropdown)
  */
 
-import { Calendar, Car, CreditCard, User, MapPin, Briefcase, Settings as SettingsIcon } from 'lucide-react';
+import { Calendar, Car, CreditCard, User, MapPin, Briefcase, Settings as SettingsIcon, LayoutDashboard } from 'lucide-react';
 
 import React from 'react';
 
 // Lazy load page components to prevent circular dependency imports
+const Dashboard = React.lazy(() => import('./pages/Dashboard'));
 const Bookings = React.lazy(() => import('./pages/Bookings'));
 const Vehicles = React.lazy(() => import('./pages/Vehicles'));
 const Billing  = React.lazy(() => import('./pages/Billing'));
@@ -37,6 +38,14 @@ const TransportPersonnel = React.lazy(() => import('./pages/TransportPersonnel')
 // ADD NEW MODULES HERE ↓
 // ─────────────────────────────────────────────────────────────────────
 export const MODULE_REGISTRY = [
+  {
+    key:       'dashboard',
+    label:     'Dashboard',
+    path:      '/dashboard',
+    icon:      LayoutDashboard,
+    component: Dashboard,
+    inNav:     true,
+  },
   {
     key:       'bookings',
     label:     'Bookings',

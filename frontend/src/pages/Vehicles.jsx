@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { Plus, Trash2, ChevronRight, ChevronLeft, Car, X, AlertCircle, Loader } from 'lucide-react';
 
-const API = 'http://localhost:5004/api/vehicles';
+const API = `${window.API_BASE_URL || 'http://localhost:5004'}/api/vehicles`;
 
 const CATEGORIES = ['Cabs', 'Shuttles', 'Buses', 'Other'];
 

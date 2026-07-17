@@ -49,6 +49,9 @@ class GpsService {
       case 'custom api':
       case 'custom':
       default:
+        if (!gpsBaseUrl) {
+          throw new Error('gpsBaseUrl is required for custom GPS provider configuration.');
+        }
         url = `${gpsBaseUrl}/devices/${gpsDeviceId}/gps`;
         headers['x-api-key'] = gpsApiKey;
         break;

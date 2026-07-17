@@ -35,7 +35,7 @@ const BookingWidget = ({ onClose }) => {
   useEffect(() => {
     if (selectedVehicle && step === 2.5) {
       setLoadingSeats(true);
-      fetch(`http://localhost:5004/api/bookings/booked-seats?vehicleType=${encodeURIComponent(selectedVehicle.name)}`)
+      fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/bookings/booked-seats?vehicleType=${encodeURIComponent(selectedVehicle.name)}&date=${encodeURIComponent(date)}`)
         .then(res => res.json())
         .then(data => {
           setBookedSeats(Array.isArray(data) ? data : []);
@@ -44,7 +44,7 @@ const BookingWidget = ({ onClose }) => {
         .catch(err => console.error(err))
         .finally(() => setLoadingSeats(false));
     }
-  }, [selectedVehicle, step]);
+  }, [selectedVehicle, step, date]);
 
   // Fetch directions when pickup or destination changes
   useEffect(() => {
@@ -58,7 +58,7 @@ const BookingWidget = ({ onClose }) => {
   const fetchDirections = async () => {
     setLoadingDirections(true);
     try {
-      const response = await fetch(`http://localhost:5004/api/directions?origin=${encodeURIComponent(pickup)}&destination=${encodeURIComponent(destination)}`);
+      const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/directions?origin=${encodeURIComponent(pickup)}&destination=${encodeURIComponent(destination)}`);
       if (response.ok) {
         const data = await response.json();
         setDirections(data);
@@ -73,7 +73,7 @@ const BookingWidget = ({ onClose }) => {
   useEffect(() => {
     const fetchLocation = async () => {
       try {
-        const response = await fetch(`http://localhost:5004/api/billing-addresses`);
+        const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/billing-addresses`);
         if (response.ok) {
           const addresses = await response.json();
           if (addresses && addresses.length > 0) {
@@ -83,7 +83,7 @@ const BookingWidget = ({ onClose }) => {
           }
         }
         
-        const pmResponse = await fetch(`http://localhost:5004/api/payment-methods`);
+        const pmResponse = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/payment-methods`);
         if (pmResponse.ok) {
           const methods = await pmResponse.json();
           setSavedPaymentMethods(methods);
@@ -98,6 +98,18 @@ const BookingWidget = ({ onClose }) => {
   const handleSeePrices = () => {
     if (!pickup || !destination) {
       alert('Please enter pickup and destination locations.');
+      return;
+    }
+
+    if (!date || !time) {
+      alert('Please select both date and time.');
+      return;
+    }
+
+    const selectedDateTime = new Date(`${date}T${time}`);
+    const now = new Date();
+    if (selectedDateTime < now) {
+      alert('Please select a future date and time for pickup.');
       return;
     }
 
@@ -158,7 +170,7 @@ const BookingWidget = ({ onClose }) => {
     try {
       const dateTime = new Date(`${date}T${time || '12:00'}`);
       
-      const response = await fetch('http://localhost:5004/api/bookings', {
+      const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/bookings`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -180,7 +192,8 @@ const BookingWidget = ({ onClose }) => {
         window.dispatchEvent(new Event('bookingsUpdated'));
         setStep(4);
       } else {
-        alert('Failed to create booking.');
+        const errData = await response.json().catch(() => ({}));
+        alert(errData.error || 'Failed to create booking.');
       }
     } catch (err) {
       console.error(err);
