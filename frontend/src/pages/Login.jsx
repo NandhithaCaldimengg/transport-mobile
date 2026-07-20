@@ -37,28 +37,17 @@ const Login = () => {
         sessionStorage.setItem('calRideUser', data.user.name);
         sessionStorage.setItem('calRideUserRole', data.user.role);
         sessionStorage.setItem('calRideVendorId', data.user.id);
+        if (data.user.role === 'driver' && data.user.vendorId) {
+          sessionStorage.setItem('calRideDriverVendorId', data.user.vendorId);
+        } else {
+          sessionStorage.removeItem('calRideDriverVendorId');
+        }
         if (data.user.email) {
           sessionStorage.setItem('calRideUserEmail', data.user.email);
         }
         navigate('/');
       } else {
-        // Look up the role dynamically
-        const roleRes = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/user-role/${encodeURIComponent(username.trim())}`);
-        if (roleRes.ok) {
-          const roleData = await roleRes.json();
-          // If it resolved to vendor/driver, but password auth failed, throw invalid password
-          if (roleData.role === 'vendor' || roleData.role === 'driver') {
-            throw new Error('Invalid password for this account');
-          }
-          
-          // Otherwise resolve as passenger
-          sessionStorage.setItem('calRideUser', username.trim());
-          sessionStorage.setItem('calRideUserRole', 'passenger');
-          sessionStorage.removeItem('calRideVendorId');
-          navigate('/');
-        } else {
-          throw new Error('Login failed');
-        }
+        throw new Error(data.error || 'Invalid username or password');
       }
     } catch (err) {
       setError(err.message || 'Login failed. Please check credentials.');
@@ -68,14 +57,14 @@ const Login = () => {
   };
 
   return (
-    <div style={{
+    <div className="login-container" style={{
       display: 'flex',
       minHeight: '100vh',
       background: '#f9fafb',
       boxSizing: 'border-box',
     }}>
       {/* Left side: Second Image Banner (Black Mockups Card) */}
-      <div style={{
+      <div className="login-banner" style={{
         flex: 1,
         background: '#000000',
         color: 'white',
@@ -147,7 +136,7 @@ const Login = () => {
       </div>
 
       {/* Right side: Login Form */}
-      <div style={{
+      <div className="login-form-wrapper" style={{
         width: '50%',
         display: 'flex',
         flexDirection: 'column',
@@ -158,7 +147,7 @@ const Login = () => {
         boxSizing: 'border-box',
         background: 'radial-gradient(circle at 80% 20%, rgba(251, 191, 36, 0.06) 0%, #ffffff 80%)'
       }}>
-        <div style={{
+        <div className="login-card" style={{
           background: 'var(--card-bg, #ffffff)',
           border: '1px solid var(--border-color, #e5e7eb)',
           borderRadius: '28px',

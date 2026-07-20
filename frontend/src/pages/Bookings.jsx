@@ -249,13 +249,13 @@ const Bookings = () => {
                   {/* Date tile */}
                   <div style={{ background: '#f9fafb', borderRadius: '12px', padding: '0.6rem 0.9rem', textAlign: 'center', flexShrink: 0, border: '1px solid var(--border-color)', minWidth: '70px' }}>
                     <div style={{ fontSize: '0.7rem', fontWeight: '700', color: '#9ca3af', letterSpacing: '0.08em' }}>{mon(ride.date)}</div>
-                    <div style={{ fontSize: '1.8rem', fontWeight: '800', color: '#111', lineHeight: 1.1 }}>{day(ride.date)}</div>
+                    <div style={{ fontSize: '1.8rem', fontWeight: '800', color: 'var(--text-dark)', lineHeight: 1.1 }}>{day(ride.date)}</div>
                   </div>
 
                   {/* Details */}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
-                      <span style={{ fontWeight: '700', fontSize: '1.05rem', color: '#111' }}>{ride.vehicleType || 'Cab'} Ride</span>
+                      <span style={{ fontWeight: '700', fontSize: '1.05rem', color: 'var(--text-dark)' }}>{ride.vehicleType || 'Cab'} Ride</span>
                       <span style={{ background: ss.bg, color: ss.color, fontSize: '0.7rem', fontWeight: '700', padding: '0.15rem 0.55rem', borderRadius: '50px', textTransform: 'capitalize' }}>
                         {ride.status === 'completed' && userRole === 'driver' ? 'dropped' : ride.status}
                       </span>

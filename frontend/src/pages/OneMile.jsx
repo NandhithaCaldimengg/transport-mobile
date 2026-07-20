@@ -1,9 +1,26 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ShieldCheck, MapPin, CheckCircle, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 const OneMile = () => {
   const navigate = useNavigate();
+  const [plan, setPlan] = useState(null);
+
+  useEffect(() => {
+    const fetchPlan = async () => {
+      try {
+        const baseUrl = window.API_BASE_URL || 'http://localhost:5004';
+        const res = await fetch(`${baseUrl}/api/transport-plan`);
+        if (res.ok) {
+          const data = await res.json();
+          setPlan(data);
+        }
+      } catch (e) {
+        console.error('Failed to fetch transport plan details:', e);
+      }
+    };
+    fetchPlan();
+  }, []);
 
   return (
     <div style={{ maxWidth: '100%', margin: '0 auto' }}>
@@ -73,7 +90,7 @@ const OneMile = () => {
             onClick={() => navigate('/')}
             style={{ background: 'var(--bg-dark)', color: 'white', border: 'none', padding: '1rem 3rem', borderRadius: '50px', fontSize: '1.2rem', fontWeight: 'bold', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.5rem', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
           >
-            Subscribe for $9.99/mo <ArrowRight size={20} />
+            Subscribe for ${plan?.price !== undefined ? plan.price : '99.00'}/mo <ArrowRight size={20} />
           </button>
           <p style={{ marginTop: '1rem', color: 'var(--text-muted)', fontSize: '0.9rem' }}>Cancel anytime. No long-term commitment.</p>
         </div>

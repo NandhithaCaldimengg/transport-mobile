@@ -73,7 +73,7 @@ const Profile = () => {
             <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>Loading profile data...</div>
           ) : (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginTop: '1rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.5rem', marginTop: '1rem' }}>
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 500, marginBottom: '0.5rem', color: 'var(--text-dark)' }}>Full Name</label>
                   <div className="input-with-icon" style={{ background: 'white', border: '1px solid var(--border-color)' }}>

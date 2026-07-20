@@ -410,8 +410,8 @@ const Vendors = () => {
                 <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', color: '#4b5563', marginBottom: '0.4rem' }}>Contact Phone</label>
                   <input
-                    type="text" required placeholder="+1 555-0199"
-                    value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })}
+                    type="text" required placeholder="10-digit number"
+                    value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })}
                     style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '8px', border: '1px solid var(--border-color)', outline: 'none', boxSizing: 'border-box' }}
                   />
                 </div>

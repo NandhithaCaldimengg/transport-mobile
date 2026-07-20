@@ -19,7 +19,7 @@
  *                (useful for Settings which lives in the dropdown)
  */
 
-import { Calendar, Car, CreditCard, User, MapPin, Briefcase, Settings as SettingsIcon, LayoutDashboard } from 'lucide-react';
+import { Calendar, Car, CreditCard, User, MapPin, Briefcase, Settings as SettingsIcon, LayoutDashboard, Eye, Trash2 } from 'lucide-react';
 
 import React from 'react';
 
@@ -109,6 +109,46 @@ export const MODULE_REGISTRY = [
     icon:      User,
     component: TransportPersonnel,
     inNav:     true,
+  },
+  {
+    key:       'pref_subscriptions',
+    label:     'Settings: Subscriptions',
+    path:      '/settings/subscriptions',
+    icon:      CreditCard,
+    component: null,
+    inNav:     false,
+  },
+  {
+    key:       'pref_transportAssociate',
+    label:     'Settings: Transport Associate',
+    path:      '/settings/transport-associate',
+    icon:      Briefcase,
+    component: null,
+    inNav:     false,
+  },
+  {
+    key:       'pref_appearance',
+    label:     'Settings: App Appearance',
+    path:      '/settings/appearance',
+    icon:      Eye,
+    component: null,
+    inNav:     false,
+  },
+  {
+    key:       'pref_vehicleCategories',
+    label:     'Settings: Vehicle Categories',
+    path:      '/settings/vehicle-categories',
+    icon:      Car,
+    component: null,
+    inNav:     false,
+  },
+  {
+    key:       'pref_clearData',
+    label:     'Settings: Clear All Data',
+    path:      '/settings/clear-data',
+    icon:      Trash2,
+    component: null,
+    inNav:     false,
   },
 ];
 // ─────────────────────────────────────────────────────────────────────

@@ -16,7 +16,7 @@ if (localStorage.getItem('calRideDarkMode') === 'true') {
 
 // Clean up any stale auth keys that used to be stored in localStorage.
 // Auth is now stored in sessionStorage (clears when tab/browser closes).
-['calRideUser', 'calRideUserRole', 'calRideVendorId', 'calRideUserEmail', 'calRidePhoto'].forEach(
+['calRideUser', 'calRideUserRole', 'calRideVendorId', 'calRideDriverVendorId', 'calRideUserEmail', 'calRidePhoto'].forEach(
   (key) => localStorage.removeItem(key)
 );
 

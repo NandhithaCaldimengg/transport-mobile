@@ -3,6 +3,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const { Client } = require('@googlemaps/google-maps-services-js');
+const bcrypt = require('bcryptjs');
 
 const Booking = require('./models/Booking');
 const BillingAddress = require('./models/BillingAddress');
@@ -12,6 +13,54 @@ const Vehicle = require('./models/Vehicle');
 const Driver = require('./models/Driver');
 const Notification = require('./models/Notification');
 const GpsService = require('./services/GpsService');
+const nodemailer = require('nodemailer');
+
+const sendEmail = async ({ to, subject, html }) => {
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: parseInt(process.env.SMTP_PORT || '587', 10),
+    secure: process.env.SMTP_PORT === '465',
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    },
+  });
+
+  await transporter.sendMail({
+    from: `"oneMile Transport" <${process.env.SMTP_USER}>`,
+    to,
+    subject,
+    html,
+  });
+};
+
+async function getPassengerEmail(passengerName) {
+  try {
+    const emsNewDb = mongoose.connection.useDb('ems_new');
+    const orgs = await emsNewDb.collection('organizations').find({}).toArray();
+    for (const org of orgs) {
+      const tenantId = org.tenantId;
+      if (!tenantId) continue;
+      const dbName = `ems_tenant_${tenantId.toLowerCase().trim()}`;
+      const tenantDb = mongoose.connection.useDb(dbName);
+      const candidates = await tenantDb.collection('candidates').find({}).toArray();
+      const pName = passengerName.trim().toLowerCase();
+      const candidate = candidates.find(c => {
+        const fullName = `${c.firstName || ''} ${c.lastName || ''}`.trim().toLowerCase();
+        const email = (c.emailId || '').toLowerCase();
+        const fName = (c.firstName || '').toLowerCase();
+        const lName = (c.lastName || '').toLowerCase();
+        return fullName === pName || fName === pName || lName === pName || email === pName;
+      });
+      if (candidate) {
+        return candidate.officialEmail || candidate.emailId;
+      }
+    }
+  } catch (err) {
+    console.error('Error looking up passenger email:', err);
+  }
+  return null;
+}
 
 const app = express();
 const PORT = process.env.PORT || 5002;
@@ -393,7 +442,7 @@ app.put('/api/bookings/:id', async (req, res) => {
       req.params.id,
       updateData,
       { new: true }
-    ).populate('assignedVendor').populate('assignedDriver');
+    ).populate('assignedVendor').populate({ path: 'assignedDriver', populate: { path: 'vehicleId' } });
 
     // 1. Notify vendor if booking is assigned to them
     if (assignedVendor && String(previousBooking.assignedVendor) !== String(assignedVendor)) {
@@ -409,6 +458,9 @@ app.put('/api/bookings/:id', async (req, res) => {
     // 2. Notify driver + passenger if driver is assigned
     if (assignedDriver && String(previousBooking.assignedDriver) !== String(assignedDriver)) {
       const driverName = booking.assignedDriver?.name || 'Your partner';
+      const driverPhone = booking.assignedDriver?.phone || '';
+      const vehicleName = booking.assignedDriver?.vehicleId?.name || '';
+      const plateNumber = booking.assignedDriver?.vehicleId?.plateNumber || '';
       const vendorName = booking.assignedVendor?.name || 'Vendor';
 
       // Notify Passenger
@@ -416,7 +468,7 @@ app.put('/api/bookings/:id', async (req, res) => {
         tenant: 'ems_transport',
         userId: booking.passengerName,
         role: 'passenger',
-        message: `"${driverName}" is your ride partner assigned by ${vendorName}!`
+        message: `Driver "${driverName}" (Phone: ${driverPhone}) assigned by ${vendorName}! Vehicle: ${vehicleName} [${plateNumber}]`
       });
       passNotif.save().catch(err => console.error(err));
 
@@ -428,6 +480,62 @@ app.put('/api/bookings/:id', async (req, res) => {
         message: `You have been assigned a new ride by ${vendorName}: ${booking.pickup} → ${booking.destination}`
       });
       drivNotif.save().catch(err => console.error(err));
+
+      // Send Email to Passenger with Driver Details & Live Tracking Link
+      getPassengerEmail(booking.passengerName).then(passengerEmail => {
+        if (passengerEmail) {
+          const driverEmail = booking.assignedDriver?.email || 'N/A';
+          const trackingLink = `${process.env.CLIENT_URL || 'http://localhost:5174'}/?track=${booking._id}`;
+
+          const emailHtml = `
+            <div style="font-family: Arial, sans-serif; padding: 20px; color: #333; max-width: 600px; border: 1px solid #e2e8f0; border-radius: 12px;">
+              <h2 style="color: #fbbf24; margin-top: 0; font-size: 1.5rem;">Your Ride Partner has been Assigned!</h2>
+              <p>Hi <strong>${booking.passengerName}</strong>,</p>
+              <p>Your transport request from <strong>${booking.pickup}</strong> to <strong>${booking.destination}</strong> has been assigned a driver by <strong>${vendorName}</strong>.</p>
+              
+              <h3 style="border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; margin-top: 24px; font-size: 1.1rem; color: #111827;">Driver & Vehicle Details</h3>
+              <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 0.95rem;">
+                <tr>
+                  <td style="padding: 6px 0; font-weight: bold; width: 150px; color: #4b5563;">Driver Name:</td>
+                  <td style="padding: 6px 0; color: #111827;">${driverName}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">Phone Number:</td>
+                  <td style="padding: 6px 0; color: #111827;">${driverPhone}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">Email Address:</td>
+                  <td style="padding: 6px 0; color: #111827;">${driverEmail}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">Vehicle Model:</td>
+                  <td style="padding: 6px 0; color: #111827;">${vehicleName}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">License Plate:</td>
+                  <td style="padding: 6px 0; font-family: monospace; font-weight: bold; color: #111827;">${plateNumber}</td>
+                </tr>
+              </table>
+
+              <div style="text-align: center; margin-top: 30px; margin-bottom: 15px;">
+                <a href="${trackingLink}" style="background: #111827; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; font-size: 0.95rem;">
+                  Track Ride Live
+                </a>
+              </div>
+              
+              <p style="font-size: 0.8rem; color: #9ca3af; margin-top: 30px; text-align: center; border-top: 1px solid #f1f5f9; padding-top: 15px;">
+                Thank you for riding with oneMile Transport.
+              </p>
+            </div>
+          `;
+
+          sendEmail({
+            to: passengerEmail,
+            subject: `Ride Partner Assigned: ${driverName} [${plateNumber}]`,
+            html: emailHtml
+          }).catch(err => console.error('Failed to send passenger assignment email:', err));
+        }
+      }).catch(err => console.error('Failed to resolve passenger email:', err));
     }
 
     // 3. Notify vendor + passenger on status changes
@@ -744,6 +852,13 @@ app.post('/api/login', async (req, res) => {
     });
 
     if (driver) {
+      let resolvedVendorId = driver.vendorId;
+      if (!resolvedVendorId && driver.vehicleId) {
+        const vehicle = await Vehicle.findById(driver.vehicleId);
+        if (vehicle) {
+          resolvedVendorId = vehicle.vendorId;
+        }
+      }
       return res.json({
         success: true,
         user: {
@@ -751,14 +866,106 @@ app.post('/api/login', async (req, res) => {
           email: driver.email,
           phone: driver.phone,
           role: 'driver',
-          id: driver._id
+          id: driver._id,
+          vendorId: resolvedVendorId
         }
       });
+    }
+
+    // Try finding in EMS candidate database (multitenant)
+    try {
+      const u = username.toLowerCase().trim();
+      const emsNewDb = mongoose.connection.useDb('ems_new');
+      const orgs = await emsNewDb.collection('organizations').find({}).toArray();
+      
+      for (const org of orgs) {
+        const tenantId = org.tenantId;
+        if (!tenantId) continue;
+        const dbName = `ems_tenant_${tenantId.toLowerCase().trim()}`;
+        const tenantDb = mongoose.connection.useDb(dbName);
+        
+        const candidates = await tenantDb.collection('candidates').find({}).toArray();
+        const candidate = candidates.find(c => {
+          const fullName = `${c.firstName || ''} ${c.lastName || ''}`.trim().toLowerCase();
+          const email = (c.emailId || '').toLowerCase();
+          const offEmail = (c.officialEmail || '').toLowerCase();
+          const fName = (c.firstName || '').toLowerCase();
+          const lName = (c.lastName || '').toLowerCase();
+          return fullName === u || fName === u || lName === u || email === u || offEmail === u;
+        });
+
+        if (candidate) {
+          // Verify password
+          let isMatch = false;
+          const storedPassword = candidate.password;
+          if (storedPassword) {
+            if (storedPassword.startsWith('$2a$') || storedPassword.startsWith('$2b$') || storedPassword.startsWith('$2y$')) {
+              isMatch = await bcrypt.compare(password, storedPassword);
+            } else {
+              isMatch = (password === storedPassword);
+            }
+          }
+
+          if (isMatch) {
+            let emsRole = (candidate.role || 'EMPLOYEE').toLowerCase();
+            if (emsRole === 'owner' || emsRole === 'admin') {
+              emsRole = 'superadmin';
+            }
+            return res.json({
+              success: true,
+              user: {
+                name: `${candidate.firstName || ''} ${candidate.lastName || ''}`.trim() || candidate.emailId,
+                email: candidate.emailId || candidate.officialEmail,
+                phone: candidate.phone || '',
+                role: emsRole,
+                id: null
+              }
+            });
+          }
+        }
+      }
+    } catch (dbErr) {
+      console.error('Error authenticating against EMS database:', dbErr);
     }
 
     res.status(401).json({ error: 'Invalid username or password' });
   } catch (error) {
     res.status(500).json({ error: 'Server error during login' });
+  }
+});
+
+// ──────────────────────────────────────────────────────────────────
+// VEHICLE CATEGORIES ROUTES
+// ──────────────────────────────────────────────────────────────────
+
+const DEFAULT_VEHICLE_CATEGORIES = ['Cabs', 'Shuttles', 'Buses', 'Other'];
+
+// GET vehicle categories
+app.get('/api/vehicle-categories', async (req, res) => {
+  try {
+    const db = mongoose.connection.useDb('ems_transport');
+    const doc = await db.collection('app_settings').findOne({ key: 'vehicle_categories' });
+    const categories = doc ? doc.values : DEFAULT_VEHICLE_CATEGORIES;
+    res.json({ categories });
+  } catch (err) {
+    res.json({ categories: DEFAULT_VEHICLE_CATEGORIES });
+  }
+});
+
+// POST save vehicle categories (full replace)
+app.post('/api/vehicle-categories', async (req, res) => {
+  try {
+    const { categories } = req.body;
+    if (!Array.isArray(categories)) return res.status(400).json({ error: 'categories must be an array' });
+    const db = mongoose.connection.useDb('ems_transport');
+    await db.collection('app_settings').updateOne(
+      { key: 'vehicle_categories' },
+      { $set: { key: 'vehicle_categories', values: categories, updatedAt: new Date() } },
+      { upsert: true }
+    );
+    res.json({ success: true, categories });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to save categories' });
   }
 });
 
@@ -827,6 +1034,15 @@ app.delete('/api/vehicles/:id', async (req, res) => {
 app.get('/api/drivers', async (req, res) => {
   try {
     const filter = { tenant: 'ems_transport', isActive: true };
+    if (req.query.vendorId) {
+      const vehicles = await Vehicle.find({ tenant: 'ems_transport', vendorId: req.query.vendorId, isActive: true });
+      const vehicleIds = vehicles.map(v => v._id);
+      
+      filter.$or = [
+        { vendorId: req.query.vendorId },
+        { vehicleId: { $in: vehicleIds } }
+      ];
+    }
     const drivers = await Driver.find(filter).populate('vehicleId').sort({ createdAt: -1 });
     res.json(drivers);
   } catch (err) {
@@ -895,8 +1111,7 @@ app.get('/api/user-role/:username', async (req, res) => {
       $or: [
         { username: new RegExp(`^${username}$`, 'i') },
         { email: new RegExp(`^${username}$`, 'i') },
-        { username: new RegExp(`^${username}`, 'i') },
-        { name: new RegExp(`^${username}`, 'i') }
+        { name: new RegExp(`^${username}$`, 'i') }
       ]
     });
     if (vendor) {
@@ -909,12 +1124,18 @@ app.get('/api/user-role/:username', async (req, res) => {
       $or: [
         { username: new RegExp(`^${username}$`, 'i') },
         { email: new RegExp(`^${username}$`, 'i') },
-        { username: new RegExp(`^${username}`, 'i') },
-        { name: new RegExp(`^${username}`, 'i') }
+        { name: new RegExp(`^${username}$`, 'i') }
       ]
     });
     if (driver) {
-      return res.json({ role: 'driver', id: String(driver._id) });
+      let resolvedVendorId = driver.vendorId;
+      if (!resolvedVendorId && driver.vehicleId) {
+        const vehicle = await Vehicle.findById(driver.vehicleId);
+        if (vehicle) {
+          resolvedVendorId = vehicle.vendorId;
+        }
+      }
+      return res.json({ role: 'driver', id: String(driver._id), vendorId: resolvedVendorId ? String(resolvedVendorId) : null });
     }
     
     // Check EMS database for candidate details and role
@@ -981,13 +1202,71 @@ app.get('/api/dashboard/stats', async (req, res) => {
 
     // 3. Vendors stats
     const totalVendors = await Vendor.countDocuments({ tenant: 'ems_transport', isActive: true });
+    const vendorsList = await Vendor.find({ tenant: 'ems_transport', isActive: true }).sort({ createdAt: -1 });
 
     // 4. Drivers stats
     const totalDrivers = await Driver.countDocuments({ tenant: 'ems_transport', isActive: true });
+    const driversList = await Driver.find({ tenant: 'ems_transport', isActive: true }).populate('vehicleId').sort({ createdAt: -1 });
 
     // 5. All Bookings
-    const allBookings = await Booking.find({ tenant: 'ems_transport' })
-      .sort({ date: -1 });
+    const allBookingsRaw = await Booking.find({ tenant: 'ems_transport' }).sort({ date: -1 });
+
+    const roleMap = {};
+    try {
+      const emsNewDb = mongoose.connection.useDb('ems_new');
+      const orgs = await emsNewDb.collection('organizations').find({}).toArray();
+      
+      for (const org of orgs) {
+        const tenantId = org.tenantId;
+        if (!tenantId) continue;
+        const dbName = `ems_tenant_${tenantId.toLowerCase().trim()}`;
+        const tenantDb = mongoose.connection.useDb(dbName);
+        const candidates = await tenantDb.collection('candidates').find({}).toArray();
+        candidates.forEach(c => {
+          const fullName = `${c.firstName || ''} ${c.lastName || ''}`.trim().toLowerCase();
+          let emsRole = (c.role || 'EMPLOYEE').toLowerCase();
+          if (emsRole === 'owner' || emsRole === 'admin') {
+            emsRole = 'superadmin';
+          }
+          roleMap[fullName] = emsRole;
+
+          const fName = (c.firstName || '').toLowerCase();
+          roleMap[fName] = emsRole;
+        });
+      }
+    } catch (e) {
+      console.error('Error mapping passenger roles:', e);
+    }
+
+    const allBookings = allBookingsRaw.map(b => {
+      const bookingObj = b.toObject();
+      const pName = (bookingObj.passengerName || '').trim().toLowerCase();
+      bookingObj.passengerRole = roleMap[pName] || 'employee';
+      return bookingObj;
+    });
+
+    // Fetch transport settings
+    const defaultTransportDeductions = {
+      roles: [
+        { name: 'EMPLOYEE', enabled: true, type: 'percent', value: 50 },
+        { name: 'ADMIN', enabled: true, type: 'percent', value: 20 },
+        { name: 'OWNER', enabled: true, type: 'percent', value: 10 }
+      ]
+    };
+
+    let transportDeductions = null;
+    try {
+      const emsNewDb = mongoose.connection.useDb('ems_new');
+      const org = await emsNewDb.collection('organizations').findOne({});
+      if (org && org.generalSettings && org.generalSettings.transportDeductions) {
+        transportDeductions = org.generalSettings.transportDeductions;
+      } else {
+        transportDeductions = defaultTransportDeductions;
+      }
+    } catch (e) {
+      console.error('Error loading transport deductions:', e);
+      transportDeductions = defaultTransportDeductions;
+    }
 
     res.json({
       bookings: {
@@ -1002,15 +1281,119 @@ app.get('/api/dashboard/stats', async (req, res) => {
         categories: vehicleCategories
       },
       vendors: {
-        total: totalVendors
+        total: totalVendors,
+        list: vendorsList
       },
       drivers: {
-        total: totalDrivers
+        total: totalDrivers,
+        list: driversList
       },
-      allBookings
+      allBookings,
+      transportDeductions
     });
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch dashboard statistics: ' + err.message });
+  }
+});
+
+app.get('/api/transport-settings', async (req, res) => {
+  try {
+    const emsNewDb = mongoose.connection.useDb('ems_new');
+    let tenantId = null;
+
+    const username = (req.query.username || '').trim().toLowerCase();
+    if (username) {
+      const orgs = await emsNewDb.collection('organizations').find({}).toArray();
+      for (const org of orgs) {
+        const tId = org.tenantId;
+        if (!tId) continue;
+        const dbName = `ems_tenant_${tId.toLowerCase().trim()}`;
+        const tenantDb = mongoose.connection.useDb(dbName);
+        const candidates = await tenantDb.collection('candidates').find({}).toArray();
+        const candidate = candidates.find(c => {
+          const fullName = `${c.firstName || ''} ${c.lastName || ''}`.trim().toLowerCase();
+          const email = (c.emailId || '').toLowerCase();
+          const offEmail = (c.officialEmail || '').toLowerCase();
+          const fName = (c.firstName || '').toLowerCase();
+          const lName = (c.lastName || '').toLowerCase();
+          return fullName === username || fName === username || lName === username || email === username || offEmail === username;
+        });
+        if (candidate) {
+          tenantId = tId;
+          break;
+        }
+      }
+    }
+
+    let org = null;
+    if (tenantId) {
+      org = await emsNewDb.collection('organizations').findOne({ tenantId: new RegExp(`^${tenantId}$`, 'i') });
+    }
+
+    if (!org || !org.generalSettings || !org.generalSettings.transportDeductions) {
+      const allOrgs = await emsNewDb.collection('organizations').find({}).toArray();
+      org = allOrgs.find(o => o.generalSettings && o.generalSettings.transportDeductions && o.generalSettings.transportDeductions.guidelines && o.generalSettings.transportDeductions.guidelines.length > 0) || allOrgs[0];
+    }
+
+    const defaultTransportDeductions = {
+      roles: [
+        { name: 'EMPLOYEE', enabled: true, type: 'percent', value: 50 },
+        { name: 'ADMIN', enabled: true, type: 'percent', value: 20 },
+        { name: 'OWNER', enabled: true, type: 'percent', value: 10 }
+      ],
+      guidelines: []
+    };
+    res.json(org?.generalSettings?.transportDeductions || defaultTransportDeductions);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch transport settings' });
+  }
+});
+
+app.post('/api/clear-data', async (req, res) => {
+  try {
+    await Booking.deleteMany({ tenant: 'ems_transport' });
+    await BillingAddress.deleteMany({ tenant: 'ems_transport' });
+    await PaymentMethod.deleteMany({ tenant: 'ems_transport' });
+    await Vendor.deleteMany({ tenant: 'ems_transport' });
+    await Vehicle.deleteMany({ tenant: 'ems_transport' });
+    await Driver.deleteMany({ tenant: 'ems_transport' });
+    await Notification.deleteMany({ tenant: 'ems_transport' });
+    
+    res.json({ success: true, message: 'All data for this organization has been cleared successfully.' });
+  } catch (error) {
+    console.error('Failed to clear data:', error);
+    res.status(500).json({ error: 'Failed to clear organization data' });
+  }
+});
+
+app.get('/api/platform-settings', async (req, res) => {
+  try {
+    const emsNewDb = mongoose.connection.useDb('ems_new');
+    const settings = await emsNewDb.collection('platformsettings').findOne({ identifier: 'global' });
+    const defaultSettings = {
+      demoRequestEmail: 'superadmin@calems.com',
+      contactUsEmail: 'support@calems.com',
+      contactPhone: '+1 (800) 555-0199',
+      contactAddress: '123 EMS Boulevard, Suite 500\nSan Francisco, CA 94105'
+    };
+    res.json(settings || defaultSettings);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch platform settings' });
+  }
+});
+
+app.get('/api/transport-plan', async (req, res) => {
+  try {
+    const emsNewDb = mongoose.connection.useDb('ems_new');
+    const plan = await emsNewDb.collection('subscriptionplans').findOne({ name: /transport/i });
+    const defaultPlan = {
+      name: 'Transport',
+      price: 99.00,
+      features: ['---']
+    };
+    res.json(plan || defaultPlan);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch transport subscription plan' });
   }
 });
 

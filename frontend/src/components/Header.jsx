@@ -34,7 +34,7 @@ const Header = () => {
 
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (bellRef.current && !bellRef.current.contains(event.target)) {
+      if (notifRef.current && !notifRef.current.contains(event.target)) {
         setIsNotifOpen(false);
       }
       if (profileRef.current && !profileRef.current.contains(event.target)) {
@@ -47,17 +47,24 @@ const Header = () => {
 
   const [userRole, setUserRole] = useState(() => sessionStorage.getItem('calRideUserRole') || 'passenger');
   const getUserId = () => {
-    if (userRole === 'passenger') {
-      return sessionStorage.getItem('calRideUser') || 'Employee';
+    if (userRole === 'vendor' || userRole === 'driver') {
+      return sessionStorage.getItem('calRideVendorId') || '';
     }
-    return sessionStorage.getItem('calRideVendorId') || '';
+    return sessionStorage.getItem('calRideUser') || 'Employee';
+  };
+
+  const getNotifRole = () => {
+    if (userRole === 'vendor' || userRole === 'driver') {
+      return userRole;
+    }
+    return 'passenger';
   };
 
   const fetchNotifications = async () => {
     const uid = getUserId();
     if (!uid) return;
     try {
-      const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/notifications?userId=${uid}&role=${userRole}`);
+      const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/notifications?userId=${uid}&role=${getNotifRole()}`);
       if (res.ok) {
         const data = await res.json();
         setNotifications(Array.isArray(data) ? data : []);
@@ -74,7 +81,7 @@ const Header = () => {
       const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/notifications/read-all`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: uid, role: userRole })
+        body: JSON.stringify({ userId: uid, role: getNotifRole() })
       });
       if (res.ok) {
         fetchNotifications();
@@ -230,12 +237,7 @@ const Header = () => {
             </div>
 
             {isNotifOpen && (
-              <div style={{
-                position: 'absolute', right: 0, top: '2.5rem', width: '280px',
-                maxHeight: '350px', background: 'white', border: '1px solid var(--border-color)',
-                borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.1)', zIndex: 9999,
-                display: 'flex', flexDirection: 'column'
-              }}>
+              <div className="notification-dropdown">
                 <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid #f3f4f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontWeight: '700', fontSize: '0.85rem' }}>Notifications</span>
                   {notifications.filter(n => !n.isRead).length > 0 && (
@@ -261,7 +263,17 @@ const Header = () => {
                           padding: '0.75rem 1rem', borderBottom: '1px solid #f9fafb',
                           fontSize: '0.78rem', color: '#374151',
                           background: n.isRead ? 'transparent' : '#eff6ff',
-                          lineHeight: '1.25'
+                          lineHeight: '1.25',
+                          transition: 'background 0.2s, transform 0.2s',
+                          cursor: 'default'
+                        }}
+                        onMouseOver={(e) => {
+                          e.currentTarget.style.background = '#f3f4f6';
+                          e.currentTarget.style.transform = 'translateX(2px)';
+                        }}
+                        onMouseOut={(e) => {
+                          e.currentTarget.style.background = n.isRead ? 'transparent' : '#eff6ff';
+                          e.currentTarget.style.transform = 'none';
                         }}
                       >
                         <div>{n.message}</div>
@@ -321,6 +333,7 @@ const Header = () => {
                   sessionStorage.removeItem('calRideUser');
                   sessionStorage.removeItem('calRideUserRole');
                   sessionStorage.removeItem('calRideVendorId');
+                  sessionStorage.removeItem('calRideDriverVendorId');
                   sessionStorage.removeItem('calRideUserEmail');
                   navigate('/login');
                 }}>

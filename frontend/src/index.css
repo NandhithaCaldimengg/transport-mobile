@@ -617,10 +617,48 @@ ul {
   max-width: 500px;
 }
 
-.hero-content h1 {
+.hero-title {
   font-size: 3rem;
   line-height: 1.2;
   margin-bottom: 2rem;
+  font-weight: 800;
+  color: var(--text-dark);
+  animation: fadeSlideUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.text-shimmer {
+  background: linear-gradient(
+    to right,
+    #fbbf24 20%,
+    #fffbeb 40%,
+    #fbbf24 60%,
+    #fbbf24 80%
+  );
+  background-size: 200% auto;
+  color: #fbbf24;
+  background-clip: text;
+  text-fill-color: transparent;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shine 3s linear infinite;
+  display: inline-block;
+}
+
+@keyframes fadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shine {
+  to {
+    background-position: 200% center;
+  }
 }
 
 .booking-widget {
@@ -883,6 +921,16 @@ body.dark-mode div[style*="background: 'white'"],
 body.dark-mode div[style*="background: white"],
 body.dark-mode div[style*="background-color: 'white'"],
 body.dark-mode div[style*="background-color: white"],
+body.dark-mode div[style*="background: '#fff'"],
+body.dark-mode div[style*="background: '#ffffff'"],
+body.dark-mode div[style*="background: '#f9fafb'"],
+body.dark-mode div[style*="background: '#f3f4f6'"],
+body.dark-mode div[style*="background-color: '#fff'"],
+body.dark-mode div[style*="background-color: '#ffffff'"],
+body.dark-mode div[style*="background-color: '#f9fafb'"],
+body.dark-mode div[style*="background-color: '#f3f4f6'"],
+body.dark-mode div[style*="background: #fff"],
+body.dark-mode div[style*="background: #ffffff"],
 body.dark-mode .card,
 body.dark-mode .booking-widget,
 body.dark-mode select,
@@ -892,6 +940,33 @@ body.dark-mode .profile-dropdown {
   background-color: var(--card-bg) !important;
   color: var(--text-dark) !important;
   border-color: var(--border-color) !important;
+}
+
+body.dark-mode input::placeholder,
+body.dark-mode textarea::placeholder {
+  color: var(--text-muted) !important;
+  opacity: 0.8;
+}
+
+body.dark-mode table,
+body.dark-mode thead,
+body.dark-mode tbody,
+body.dark-mode tr,
+body.dark-mode th,
+body.dark-mode td {
+  color: var(--text-dark) !important;
+  border-color: var(--border-color) !important;
+}
+
+body.dark-mode tr[style*="background: '#f9fafb'"],
+body.dark-mode tr[style*="background: #f9fafb"],
+body.dark-mode thead tr {
+  background-color: var(--hover-bg) !important;
+}
+
+body.dark-mode tr:hover,
+body.dark-mode tr[style*="background: 'transparent'"]:hover {
+  background-color: var(--hover-bg) !important;
 }
 
 body.dark-mode .dropdown-item {
@@ -920,7 +995,8 @@ body.dark-mode p,
 body.dark-mode span,
 body.dark-mode label,
 body.dark-mode li,
-body.dark-mode a {
+body.dark-mode a,
+body.dark-mode td span {
   color: var(--text-dark) !important;
 }
 
@@ -970,18 +1046,23 @@ body.dark-mode button[style*="background: white"] {
 
 @media (max-width: 900px) {
   /* Login Screen Stacking */
-  div[style*="min-height: '100vh'"] {
+  .login-container {
     flex-direction: column !important;
   }
   
   /* Hide the black mockup banner on mobile for clean form view */
-  div[style*="background: '#000000'"][style*="padding: '6rem 8rem'"] {
+  .login-banner {
     display: none !important;
   }
 
-  div[style*="width: '50%'"] {
+  .login-form-wrapper {
     width: 100% !important;
     padding: 2.5rem 1.5rem !important;
+  }
+
+  .login-card {
+    padding: 2rem 1.5rem !important;
+    border-radius: 20px !important;
   }
 }
 
@@ -1106,5 +1187,34 @@ body.dark-mode button[style*="background: white"] {
     to { transform: translateX(0); }
   }
 }
+
+/* Notification Dropdown Styles */
+.notification-dropdown {
+  position: absolute;
+  right: 0;
+  top: 2.5rem;
+  width: 280px;
+  max-height: 350px;
+  background: white;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  animation: fadeIn 0.2s ease-out;
+}
+
+@media (max-width: 480px) {
+  .notification-dropdown {
+    position: fixed !important;
+    top: 65px !important;
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+    max-height: 300px !important;
+  }
+}
+
 
 

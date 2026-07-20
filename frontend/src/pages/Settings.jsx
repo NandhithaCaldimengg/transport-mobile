@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Settings as SettingsIcon, X, CreditCard, Car, Briefcase, Eye,
-  User, Calendar, MapPin, Users, ChevronRight, ArrowLeft,
+  User, Calendar, MapPin, Users, ChevronRight, ArrowLeft, Trash2, Plus,
 } from 'lucide-react';
 import { MODULE_REGISTRY, loadPrefsForType, savePrefsForType } from '../modules';
 
@@ -114,6 +114,213 @@ const Panel = ({ children }) => (
     {children}
   </div>
 );
+
+// ── Clear Data Panel ──────────────────────────────────────────────
+const ClearDataPanel = ({ onClose }) => {
+  const [agreedTerms, setAgreedTerms] = useState(false);
+  const [agreedWarnings, setAgreedWarnings] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleClearData = async () => {
+    if (!agreedTerms || !agreedWarnings) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/clear-data`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      if (res.ok) {
+        setSuccess(true);
+        // Trigger page updates if necessary
+        window.dispatchEvent(new Event('bookingsUpdated'));
+      } else {
+        const data = await res.json();
+        throw new Error(data.error || 'Failed to clear data');
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Panel>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+        <h3 style={{ fontSize: '1.2rem', fontWeight: '800', margin: 0, color: '#dc2626', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          ⚠️ Clear All Data
+        </h3>
+        <button onClick={onClose} style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '0.5rem', display: 'flex', alignItems: 'center', borderRadius: '50%' }}>
+          <X size={18} color="#374151" />
+        </button>
+      </div>
+
+      {success ? (
+        <div style={{ textAlign: 'center', padding: '1.5rem 0' }}>
+          <span style={{ fontSize: '2.5rem' }}>✅</span>
+          <h4 style={{ fontSize: '1.1rem', fontWeight: '700', margin: '0.75rem 0 0.5rem 0', color: '#10b981' }}>Data Cleared Successfully</h4>
+          <p style={{ fontSize: '0.85rem', color: '#6b7280', marginBottom: '1.5rem' }}>
+            All calRide bookings, fleets, vendors, and personnel data for this organization have been permanently removed.
+          </p>
+          <button onClick={onClose} style={{ background: '#111827', color: 'white', border: 'none', padding: '0.6rem 2rem', borderRadius: '8px', cursor: 'pointer', fontWeight: '700' }}>
+            Done
+          </button>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div style={{ background: '#fef2f2', border: '1px solid #fee2e2', borderRadius: '12px', padding: '1rem', color: '#991b1b', fontSize: '0.85rem' }}>
+            <strong>CRITICAL WARNING:</strong> This action is permanent and cannot be undone. 
+            Proceeding will completely erase all data associated with this organization in the calRide system.
+          </div>
+
+          <div style={{ fontSize: '0.85rem', color: '#4b5563' }}>
+            <p style={{ fontWeight: '700', margin: '0 0 0.5rem 0' }}>The following data will be permanently deleted:</p>
+            <ul style={{ paddingLeft: '1.2rem', margin: 0, lineHeight: '1.6' }}>
+              <li>All scheduled rides, history, and booking logs</li>
+              <li>All registered fleet vehicles and transport categories</li>
+              <li>All vendor associate accounts and billing addresses</li>
+              <li>All assigned drivers and transport personnel</li>
+              <li>All saved payment methods and system notifications</li>
+            </ul>
+            <p style={{ marginTop: '0.75rem', fontStyle: 'italic', color: '#6b7280' }}>
+              * Note: Your core EMS (Employee Management System) database records will remain untouched.
+            </p>
+          </div>
+
+          {error && (
+            <div style={{ color: '#dc2626', fontSize: '0.8rem', fontWeight: '700' }}>
+              ❌ {error}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', borderTop: '1px solid #f3f4f6', paddingTop: '1rem' }}>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.82rem', color: '#374151', cursor: 'pointer' }}>
+              <input type="checkbox" checked={agreedTerms} onChange={(e) => setAgreedTerms(e.target.checked)} style={{ marginTop: '0.2rem' }} />
+              <span>I agree to the Terms & Conditions of data deletion and wish to proceed.</span>
+            </label>
+
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.82rem', color: '#374151', cursor: 'pointer' }}>
+              <input type="checkbox" checked={agreedWarnings} onChange={(e) => setAgreedWarnings(e.target.checked)} style={{ marginTop: '0.2rem' }} />
+              <span>I have read the warnings and understand that this action is irreversible.</span>
+            </label>
+          </div>
+
+          <button
+            onClick={handleClearData}
+            disabled={!agreedTerms || !agreedWarnings || loading}
+            style={{
+              background: (!agreedTerms || !agreedWarnings || loading) ? '#f3f4f6' : '#dc2626',
+              color: (!agreedTerms || !agreedWarnings || loading) ? '#9ca3af' : 'white',
+              border: 'none',
+              padding: '0.8rem',
+              borderRadius: '8px',
+              fontWeight: '800',
+              cursor: (!agreedTerms || !agreedWarnings || loading) ? 'not-allowed' : 'pointer',
+              transition: 'background 0.2s',
+              textAlign: 'center',
+              boxShadow: (!agreedTerms || !agreedWarnings || loading) ? 'none' : '0 4px 12px rgba(220, 38, 38, 0.2)'
+            }}
+          >
+            {loading ? 'Clearing Data...' : 'Permanently Clear All Data'}
+          </button>
+        </div>
+      )}
+    </Panel>
+  );
+};
+
+// ── Vehicle Categories Panel ──────────────────────────────────────
+const VehicleCategoriesPanel = ({ onClose }) => {
+  const API_BASE = window.API_BASE_URL || 'http://localhost:5004';
+  const [categories, setCategories] = useState([]);
+  const [newCat, setNewCat] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    fetch(`${API_BASE}/api/vehicle-categories`)
+      .then(r => r.json())
+      .then(d => { setCategories(d.categories || []); setLoading(false); })
+      .catch(() => { setCategories(['Cabs', 'Shuttles', 'Buses', 'Other']); setLoading(false); });
+  }, []);
+
+  const save = async (updated) => {
+    setSaving(true);
+    try {
+      await fetch(`${API_BASE}/api/vehicle-categories`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ categories: updated }),
+      });
+      setCategories(updated);
+      setMsg('Saved!');
+      setTimeout(() => setMsg(''), 2000);
+    } catch { setMsg('Failed to save.'); }
+    finally { setSaving(false); }
+  };
+
+  const handleAdd = () => {
+    const trimmed = newCat.trim();
+    if (!trimmed || categories.includes(trimmed)) return;
+    const updated = [...categories, trimmed];
+    setNewCat('');
+    save(updated);
+  };
+
+  const handleDelete = (cat) => {
+    const updated = categories.filter(c => c !== cat);
+    save(updated);
+  };
+
+  return (
+    <Panel>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+        <h3 style={{ fontSize: '1.2rem', margin: 0 }}>Vehicle Categories</h3>
+        <button onClick={onClose} style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '0.5rem', display: 'flex', alignItems: 'center', borderRadius: '50%' }}>
+          <X size={18} color="#374151" />
+        </button>
+      </div>
+      <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>Add or remove vehicle categories. These appear in the dropdown when vendors add vehicles.</p>
+
+      {loading ? <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Loading...</p> : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1.25rem' }}>
+          {categories.map(cat => (
+            <div key={cat} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '0.6rem 0.9rem' }}>
+              <span style={{ fontSize: '0.9rem', fontWeight: '600', color: '#111827' }}>{cat}</span>
+              <button onClick={() => handleDelete(cat)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', display: 'flex', alignItems: 'center' }} title="Remove">
+                <Trash2 size={15} />
+              </button>
+            </div>
+          ))}
+          {categories.length === 0 && <p style={{ fontSize: '0.85rem', color: '#9ca3af' }}>No categories yet.</p>}
+        </div>
+      )}
+
+      <div style={{ display: 'flex', gap: '0.6rem' }}>
+        <input
+          value={newCat}
+          onChange={e => setNewCat(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && handleAdd()}
+          placeholder="New category name..."
+          style={{ flex: 1, padding: '0.55rem 0.8rem', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '0.9rem', outline: 'none' }}
+        />
+        <button
+          onClick={handleAdd}
+          disabled={saving || !newCat.trim()}
+          style={{ background: '#111827', color: 'white', border: 'none', borderRadius: '8px', padding: '0.55rem 1rem', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', opacity: (!newCat.trim() || saving) ? 0.5 : 1 }}
+        >
+          <Plus size={15} /> Add
+        </button>
+      </div>
+
+      {msg && <p style={{ marginTop: '0.75rem', fontSize: '0.85rem', color: msg === 'Saved!' ? '#16a34a' : '#ef4444', fontWeight: '600' }}>{msg}</p>}
+    </Panel>
+  );
+};
 
 // ── Main component ─────────────────────────────────────────────────
 const Settings = () => {
@@ -312,15 +519,31 @@ const Settings = () => {
       <div style={{ width: '100%', maxWidth: '900px' }}>
 
         {/* ── Main circles ─────────────────────────────────────── */}
-        {!activePanel && (
-          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap', marginTop: '2rem' }}>
-            {renderCircle('preferences',       'Set Preferences',     SettingsIcon)}
-            {renderCircle('subscriptions',     'Subscriptions',       CreditCard  )}
-            {renderCircle('fleets',            'Fleets',              Car         )}
-            {renderCircle('transportAssociate','Transport Associate',  Briefcase   )}
-            {renderCircle('appearance',        'App Appearance',      Eye         )}
-          </div>
-        )}
+        {!activePanel && (() => {
+          const activeRole = sessionStorage.getItem('calRideUserRole') || 'passenger';
+          let activeType = 'employee';
+          if (activeRole === 'vendor') activeType = 'vendor';
+          else if (activeRole === 'driver') activeType = 'driver';
+          const activePrefs = getPrefs(activeType);
+          
+          const isSuper = activeRole === 'superadmin';
+          const showSub = isSuper || activePrefs['pref_subscriptions']?.visible !== false;
+          const showAssoc = isSuper || activePrefs['pref_transportAssociate']?.visible !== false;
+          const showApp = isSuper || activePrefs['pref_appearance']?.visible !== false;
+          const showCats = isSuper || activePrefs['pref_vehicleCategories']?.visible !== false;
+          const showClear = isSuper || activePrefs['pref_clearData']?.visible !== false;
+
+          return (
+            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap', marginTop: '2rem' }}>
+              {isSuper && renderCircle('preferences',       'Set Preferences',     SettingsIcon)}
+              {showSub && renderCircle('subscriptions',     'Subscriptions',       CreditCard  )}
+              {showAssoc && renderCircle('transportAssociate','Transport Associate',  Briefcase   )}
+              {showApp && renderCircle('appearance',        'App Appearance',      Eye         )}
+              {showCats && renderCircle('vehicleCategories', 'Vehicle Categories',  Car         )}
+              {showClear && renderCircle('clearData',          'Clear All Data',      Trash2      )}
+            </div>
+          );
+        })()}
 
         {/* ── Preferences: type picker ──────────────────────────── */}
         {activePanel === 'preferences' && !prefSubPanel && (
@@ -399,6 +622,14 @@ const Settings = () => {
             </div>
             <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Manage transport associates and personnel.</p>
           </Panel>
+        )}
+
+        {activePanel === 'clearData' && (
+          <ClearDataPanel onClose={() => setActivePanel(null)} />
+        )}
+
+        {activePanel === 'vehicleCategories' && (
+          <VehicleCategoriesPanel onClose={() => setActivePanel(null)} />
         )}
 
       </div>

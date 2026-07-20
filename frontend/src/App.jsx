@@ -6,8 +6,8 @@ import BookingWidget from './components/BookingWidget';
 import PlaceAutocomplete from './components/PlaceAutocomplete';
 import Landing from './pages/Landing';
 import Login   from './pages/Login';
-import { MODULE_REGISTRY } from './modules';
-import { Car, Clock, ArrowRight } from 'lucide-react';
+import { MODULE_REGISTRY, loadPrefsForType } from './modules';
+import { Car, Clock, ArrowRight, X } from 'lucide-react';
 
 const AppContent = () => {
   const location = useLocation();
@@ -18,12 +18,40 @@ const AppContent = () => {
   
   const isLoggedIn = Boolean(userFromUrl || storedUser);
 
-  const [userName, setUserName] = useState('Sujitha');
+  const [userName, setUserName] = useState(() => {
+    const storedUser = sessionStorage.getItem('calRideUser');
+    if (storedUser) {
+      const name = storedUser.includes('@') ? storedUser.split('@')[0] : storedUser;
+      return name.charAt(0).toUpperCase() + name.slice(1);
+    }
+    return 'User';
+  });
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const [fleetVehicles, setFleetVehicles] = useState([]);
   const [selectedSeats, setSelectedSeats] = useState([]);
   const [bookedSeats, setBookedSeats] = useState([]);
   const [successBooking, setSuccessBooking] = useState(null);
+  const [showRulesModal, setShowRulesModal] = useState(false);
+  const [rules, setRules] = useState(null);
+  const [loadingRules, setLoadingRules] = useState(false);
+
+  const fetchRules = async () => {
+    setLoadingRules(true);
+    setShowRulesModal(true);
+    try {
+      const activeUser = sessionStorage.getItem('calRideUser') || '';
+      const url = `${window.API_BASE_URL || 'http://localhost:5004'}/api/transport-settings?username=${encodeURIComponent(activeUser)}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        setRules(data);
+      }
+    } catch (e) {
+      console.error('Error fetching rules:', e);
+    } finally {
+      setLoadingRules(false);
+    }
+  };
 
   const [bookingDetails, setBookingDetails] = useState({
     departure: '',
@@ -144,6 +172,11 @@ const AppContent = () => {
             } else {
               sessionStorage.removeItem('calRideVendorId');
             }
+            if (data.role === 'driver' && data.vendorId) {
+              sessionStorage.setItem('calRideDriverVendorId', data.vendorId);
+            } else {
+              sessionStorage.removeItem('calRideDriverVendorId');
+            }
             // Dispatch event to refresh Header/Bookings role state
             window.dispatchEvent(new Event('modulePrefsChanged'));
           }
@@ -153,12 +186,39 @@ const AppContent = () => {
   }, []);
 
   useEffect(() => {
+    const storedUser = sessionStorage.getItem('calRideUser');
+    if (storedUser) {
+      const name = storedUser.includes('@') ? storedUser.split('@')[0] : storedUser;
+      setUserName(name.charAt(0).toUpperCase() + name.slice(1));
+    } else {
+      setUserName('User');
+    }
+    setUserRole(sessionStorage.getItem('calRideUserRole') || 'passenger');
+  }, [location.pathname]);
+
+  useEffect(() => {
     if (!isLoggedIn && location.pathname !== '/login' && location.pathname !== '/') {
       navigate('/login');
     }
   }, [isLoggedIn, location.pathname, navigate]);
 
-  const defaultRoute = (userRole === 'vendor' || userRole === 'driver') ? '/bookings' : '/dashboard';
+  const getVisibleDefaultRoute = () => {
+    const role = userRole;
+    let type = 'employee';
+    if (role === 'vendor') type = 'vendor';
+    else if (role === 'driver') type = 'driver';
+
+    if (role === 'superadmin') return '/dashboard';
+
+    const prefs = loadPrefsForType(type);
+    const visibleModules = MODULE_REGISTRY.filter(m => prefs[m.key]?.visible !== false && m.key !== 'settings');
+    if (visibleModules.length > 0) {
+      return visibleModules[0].path;
+    }
+    return '/dashboard';
+  };
+
+  const defaultRoute = getVisibleDefaultRoute();
 
   if (location.pathname === '/login') {
     if (isLoggedIn) {
@@ -277,25 +337,43 @@ const AppContent = () => {
               <p style={{ fontSize: '0.95rem', color: '#9ca3af', marginBottom: '1.5rem', lineHeight: '1.6' }}>
                 Book, track and manage all your rides<br />effortlessly with onemile.
               </p>
-              <button
-                onClick={() => openBookingModal()}
-                style={{
-                  background: '#fbbf24',
-                  color: '#111',
-                  border: 'none',
-                  padding: '0.85rem 2rem',
-                  borderRadius: '50px',
-                  fontSize: '1rem',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  marginBottom: '1.5rem',
-                }}
-              >
-                Book a Ride Now <ArrowRight size={18} />
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem' }}>
+                <button
+                  onClick={() => openBookingModal()}
+                  style={{
+                    background: '#fbbf24',
+                    color: '#111',
+                    border: 'none',
+                    padding: '0.85rem 2rem',
+                    borderRadius: '50px',
+                    fontSize: '1rem',
+                    fontWeight: '700',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                  }}
+                >
+                  Book a Ride Now <ArrowRight size={18} />
+                </button>
+                <button
+                  onClick={fetchRules}
+                  style={{
+                    background: 'transparent',
+                    color: '#fbbf24',
+                    border: 'none',
+                    fontSize: '0.9rem',
+                    fontWeight: '700',
+                    cursor: 'pointer',
+                    textDecoration: 'underline',
+                    padding: '0.5rem',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0
+                  }}
+                >
+                  See Rules
+                </button>
+              </div>
               {/* Feature badges */}
               <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -386,9 +464,18 @@ const AppContent = () => {
 
         <React.Suspense fallback={<div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>Loading module...</div>}>
           <Routes>
-            {MODULE_REGISTRY.map(({ path, component: Component }) => (
-              <Route key={path} path={path} element={<Component />} />
-            ))}
+            {MODULE_REGISTRY.filter(m => m.component).map(({ key, path, component: Component }) => {
+              const role = userRole;
+              let type = 'employee';
+              if (role === 'vendor') type = 'vendor';
+              else if (role === 'driver') type = 'driver';
+              const prefs = loadPrefsForType(type);
+              const isVisible = role === 'superadmin' || key === 'settings' || prefs[key]?.visible !== false;
+              if (!isVisible) {
+                return <Route key={path} path={path} element={<Navigate to={defaultRoute} replace />} />;
+              }
+              return <Route key={path} path={path} element={<Component />} />;
+            })}
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
         </React.Suspense>
@@ -526,6 +613,11 @@ const AppContent = () => {
                       <input 
                         type="datetime-local" 
                         required
+                        min={(() => {
+                          const now = new Date();
+                          const tzOffset = now.getTimezoneOffset() * 60000;
+                          return new Date(now - tzOffset).toISOString().slice(0, 16);
+                        })()}
                         value={bookingDetails.dateTime}
                         onChange={(e) => setBookingDetails({ ...bookingDetails, dateTime: e.target.value })}
                         style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid var(--border-color)', outline: 'none' }}
@@ -695,6 +787,62 @@ const AppContent = () => {
                   </button>
                 </form>
               </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Rules Modal */}
+      {showRulesModal && (
+        <div style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)',
+          zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          padding: '1rem'
+        }}>
+          <div style={{
+            background: '#1f2937', color: 'white', borderRadius: '16px',
+            border: '1px solid #374151', padding: '2rem', width: '100%', maxWidth: '440px',
+            boxShadow: '0 25px 50px rgba(0,0,0,0.5)', position: 'relative'
+          }}>
+            <button 
+              onClick={() => setShowRulesModal(false)}
+              style={{
+                position: 'absolute', top: '1rem', right: '1rem', background: '#374151',
+                border: 'none', borderRadius: '50%', width: '32px', height: '32px',
+                color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
+              }}
+            >
+              <X size={16} />
+            </button>
+            <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.25rem', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#fbbf24' }}>
+              📋 Transport Deduction Rules
+            </h3>
+            <p style={{ fontSize: '0.85rem', color: '#9ca3af', marginBottom: '1.5rem', lineHeight: '1.4' }}>
+              These rules are configured in the EMS portal and apply to all ride bookings automatically.
+            </p>
+            
+            {loadingRules ? (
+              <div style={{ textAlign: 'center', padding: '1.5rem', color: '#9ca3af' }}>Loading rules...</div>
+            ) : rules ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                {/* Guidelines Section */}
+                {rules.guidelines && rules.guidelines.length > 0 ? (
+                  <div>
+                    <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.9rem', color: '#fbbf24', fontWeight: '700' }}>
+                      📋 Policy Guidelines
+                    </h4>
+                    <ul style={{ paddingLeft: '1.2rem', margin: 0, fontSize: '0.82rem', color: '#cbd5e1', display: 'flex', flexDirection: 'column', gap: '0.4rem', listStyleType: 'disc' }}>
+                      {rules.guidelines.map((g, idx) => (
+                        <li key={idx} style={{ lineHeight: '1.4' }}>{g}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <div style={{ color: '#9ca3af', fontSize: '0.85rem', textAlign: 'center' }}>No guidelines configured.</div>
+                )}
+              </div>
+            ) : (
+              <div style={{ color: '#9ca3af', fontSize: '0.85rem', textAlign: 'center' }}>No deduction rules configured.</div>
             )}
           </div>
         </div>

@@ -30,6 +30,28 @@ const BookingWidget = ({ onClose }) => {
   const [savedPaymentMethods, setSavedPaymentMethods] = useState([]);
   const [directions, setDirections] = useState(null);
   const [loadingDirections, setLoadingDirections] = useState(false);
+  const [transportSettings, setTransportSettings] = useState(null);
+
+  useEffect(() => {
+    fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/transport-settings`)
+      .then(res => res.json())
+      .then(data => setTransportSettings(data))
+      .catch(err => console.error(err));
+  }, []);
+
+  const getRolePrice = (basePrice) => {
+    const priceNum = Number(basePrice) || 0;
+    const roleName = sessionStorage.getItem('calRideUserRole') || 'employee';
+    if (!transportSettings || !transportSettings.roles) return priceNum;
+    const roleRule = transportSettings.roles.find(r => r.name.toLowerCase() === roleName.toLowerCase() && r.enabled);
+    if (!roleRule) return priceNum;
+    if (roleRule.type === 'amount' || roleRule.type === 'flat') {
+      return Number(roleRule.value);
+    } else if (roleRule.type === 'percent' || roleRule.type === 'percentage') {
+      return Math.round((Number(roleRule.value) / 100) * priceNum);
+    }
+    return priceNum;
+  };
 
   // Fetch booked seats when vehicle is selected
   useEffect(() => {
@@ -179,7 +201,7 @@ const BookingWidget = ({ onClose }) => {
           passengers,
           date: isNaN(dateTime.getTime()) ? new Date() : dateTime,
           vehicleType: selectedVehicle.name,
-          price: selectedVehicle.price,
+          price: getRolePrice(selectedVehicle.price),
           paymentMethod,
           selectedSeat,
           passengerName: sessionStorage.getItem('calRideUser') || 'Employee'
@@ -268,7 +290,7 @@ const BookingWidget = ({ onClose }) => {
         <div style={{ background: 'var(--bg-light)', padding: '1.5rem', borderRadius: '12px', marginBottom: '2rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border-color)', fontSize: '1.2rem' }}>
             <div style={{ fontWeight: 'bold' }}>Total Amount</div>
-            <div style={{ fontWeight: 'bold' }}>${selectedVehicle?.price}</div>
+            <div style={{ fontWeight: 'bold' }}>${getRolePrice(selectedVehicle?.price)}</div>
           </div>
           
           <div style={{ marginBottom: '1rem', fontWeight: 500 }}>Select Payment Method</div>
@@ -495,7 +517,7 @@ const BookingWidget = ({ onClose }) => {
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontWeight: 'bold', fontSize: '1.2rem', marginBottom: '0.5rem' }}>${v.price}</div>
+                <div style={{ fontWeight: 'bold', fontSize: '1.2rem', marginBottom: '0.5rem' }}>${getRolePrice(v.price)}</div>
                 <button 
                   onClick={() => handleVehicleSelect(v)}
                   style={{ background: 'var(--bg-dark)', color: 'white', border: 'none', padding: '0.5rem 1rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}
@@ -517,7 +539,7 @@ const BookingWidget = ({ onClose }) => {
           className={`widget-tab ${activeTab === 'transfer' ? 'active' : ''}`}
           onClick={() => setActiveTab('transfer')}
         >
-          Transfer
+          Book a Ride
         </button>
         <button 
           className={`widget-tab ${activeTab === 'by-the-hour' ? 'active' : ''}`}
@@ -596,30 +618,46 @@ const BookingWidget = ({ onClose }) => {
           </div>
         )}
         
-        <div className="form-row">
-          <div className="form-group half">
-            <label>Pickup date</label>
-            <div className="input-with-icon">
-              <Calendar size={16} color="#aaa" />
-              <input 
-                type="date" 
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
+        {(() => {
+          const today = new Date();
+          const yyyy = today.getFullYear();
+          const mm = String(today.getMonth() + 1).padStart(2, '0');
+          const dd = String(today.getDate()).padStart(2, '0');
+          const todayStr = `${yyyy}-${mm}-${dd}`;
+
+          const hh = String(today.getHours()).padStart(2, '0');
+          const minMin = String(today.getMinutes()).padStart(2, '0');
+          const timeStr = `${hh}:${minMin}`;
+
+          return (
+            <div className="form-row">
+              <div className="form-group half">
+                <label>Pickup date</label>
+                <div className="input-with-icon">
+                  <Calendar size={16} color="#aaa" />
+                  <input 
+                    type="date" 
+                    value={date}
+                    min={todayStr}
+                    onChange={(e) => setDate(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="form-group half">
+                <label>Pickup time</label>
+                <div className="input-with-icon">
+                  <Clock size={16} color="#aaa" />
+                  <input 
+                    type="time" 
+                    value={time}
+                    min={date === todayStr ? timeStr : undefined}
+                    onChange={(e) => setTime(e.target.value)}
+                  />
+                </div>
+              </div>
             </div>
-          </div>
-          <div className="form-group half">
-            <label>Pickup time</label>
-            <div className="input-with-icon">
-              <Clock size={16} color="#aaa" />
-              <input 
-                type="time" 
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-              />
-            </div>
-          </div>
-        </div>
+          );
+        })()}
         
         <div className="form-group passengers-group">
           <label>Passengers</label>

@@ -2,8 +2,9 @@ import React, { useRef, useState, useEffect } from 'react';
 import { Plus, Trash2, ChevronRight, ChevronLeft, Car, X, AlertCircle, Loader } from 'lucide-react';
 
 const API = `${window.API_BASE_URL || 'http://localhost:5004'}/api/vehicles`;
+const CATEGORIES_API = `${window.API_BASE_URL || 'http://localhost:5004'}/api/vehicle-categories`;
 
-const CATEGORIES = ['Cabs', 'Shuttles', 'Buses', 'Other'];
+const DEFAULT_CATEGORIES = ['Cabs', 'Shuttles', 'Buses', 'Other'];
 
 
 
@@ -106,10 +107,10 @@ const CategoryRow = ({ category, vehicles, isVendor, onDelete }) => {
 };
 
 // ── Add Vehicle Modal ──────────────────────────────────────────────
-const EMPTY_FORM = { name: '', category: 'Cabs', description: '', seats: '', luggage: '', plateNumber: '', image: '', gpsProvider: '', gpsApiKey: '', gpsBaseUrl: '', gpsDeviceId: '' };
+const makeEmptyForm = (categories) => ({ name: '', category: categories[0] || 'Cabs', description: '', seats: '', luggage: '', plateNumber: '', image: '', gpsProvider: '', gpsApiKey: '', gpsBaseUrl: '', gpsDeviceId: '' });
 
-const AddVehicleModal = ({ onClose, onSave, saving }) => {
-  const [form, setForm] = useState(EMPTY_FORM);
+const AddVehicleModal = ({ onClose, onSave, saving, categories }) => {
+  const [form, setForm] = useState(makeEmptyForm(categories));
   const [err, setErr]   = useState('');
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -158,7 +159,7 @@ const AddVehicleModal = ({ onClose, onSave, saving }) => {
               onChange={(e) => set('category', e.target.value)}
               style={{ padding: '0.55rem 0.75rem', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '0.9rem', outline: 'none' }}
             >
-              {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+              {categories.map((c) => <option key={c}>{c}</option>)}
             </select>
           </div>
 
@@ -241,20 +242,24 @@ const AddVehicleModal = ({ onClose, onSave, saving }) => {
 // ── Main Vehicles page ─────────────────────────────────────────────
 const Vehicles = () => {
   const [vehicles, setVehicles] = useState([]);
+  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [loading, setLoading]   = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving]       = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(null); // id to confirm delete
 
   const isVendor  = sessionStorage.getItem('calRideUserRole') === 'vendor';
-  const vendorId  = sessionStorage.getItem('calRideVendorId') || '';
+  const isDriver  = sessionStorage.getItem('calRideUserRole') === 'driver';
+  const vendorId  = isDriver 
+    ? (sessionStorage.getItem('calRideDriverVendorId') || '')
+    : (sessionStorage.getItem('calRideVendorId') || '');
 
   // ── Fetch vehicles from DB ─────────────────────────────────────
   const fetchVehicles = async () => {
     setLoading(true);
     try {
-      // Vendors see only their own vehicles; employees see all
-      const url = isVendor && vendorId ? `${API}?vendorId=${vendorId}` : API;
+      // Vendors and drivers see only their own vehicles; employees see all
+      const url = (isVendor || isDriver) && vendorId ? `${API}?vendorId=${vendorId}` : API;
       const res  = await fetch(url);
       const data = await res.json();
       if (Array.isArray(data)) {
@@ -269,7 +274,20 @@ const Vehicles = () => {
     }
   };
 
-  useEffect(() => { fetchVehicles(); }, []);
+  // ── Fetch categories from DB ───────────────────────────────────
+  const fetchCategories = async () => {
+    try {
+      const res = await fetch(CATEGORIES_API);
+      const data = await res.json();
+      if (data.categories && Array.isArray(data.categories)) {
+        setCategories(data.categories);
+      }
+    } catch {
+      setCategories(DEFAULT_CATEGORIES);
+    }
+  };
+
+  useEffect(() => { fetchVehicles(); fetchCategories(); }, []);
 
   // ── Add vehicle ────────────────────────────────────────────────
   const handleAdd = async (formData) => {
@@ -303,11 +321,19 @@ const Vehicles = () => {
   };
 
   // ── Group by category ─────────────────────────────────────────
-  const grouped = CATEGORIES.reduce((acc, cat) => {
-    const list = vehicles.filter((v) => v.category === cat);
-    if (list.length) acc.push({ category: cat, vehicles: list });
-    return acc;
-  }, []);
+  // Group by fetched categories; also include vehicles with unknown categories
+  const grouped = (() => {
+    const result = [];
+    const knownCats = new Set(categories);
+    categories.forEach((cat) => {
+      const list = vehicles.filter((v) => v.category === cat);
+      if (list.length) result.push({ category: cat, vehicles: list });
+    });
+    // vehicles with a category not in the list (e.g. old data)
+    const others = vehicles.filter((v) => !knownCats.has(v.category));
+    if (others.length) result.push({ category: 'Other', vehicles: others });
+    return result;
+  })();
 
   return (
     <div className="page-container">
@@ -352,7 +378,7 @@ const Vehicles = () => {
       ))}
 
       {/* Add Vehicle Modal */}
-      {showModal && <AddVehicleModal onClose={() => setShowModal(false)} onSave={handleAdd} saving={saving} />}
+      {showModal && <AddVehicleModal onClose={() => setShowModal(false)} onSave={handleAdd} saving={saving} categories={categories} />}
 
       {/* Delete confirmation */}
       {deleteConfirm && (

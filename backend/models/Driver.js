@@ -27,6 +27,11 @@ const driverSchema = new mongoose.Schema({
     ref: 'Vehicle',
     default: null
   },
+  vendorId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Vendor',
+    default: null
+  },
   username: {
     type: String,
     required: true
