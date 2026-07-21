@@ -1,3 +1,5 @@
+
+//changes
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate, useNavigate } from 'react-router-dom';
 import Header from './components/Header';
@@ -5,7 +7,7 @@ import Footer from './components/Footer';
 import BookingWidget from './components/BookingWidget';
 import PlaceAutocomplete from './components/PlaceAutocomplete';
 import Landing from './pages/Landing';
-import Login   from './pages/Login';
+import Login from './pages/Login';
 import { MODULE_REGISTRY, loadPrefsForType } from './modules';
 import { Car, Clock, ArrowRight, X } from 'lucide-react';
 
@@ -15,7 +17,7 @@ const AppContent = () => {
   const params = new URLSearchParams(location.search);
   const userFromUrl = params.get('user');
   const storedUser = sessionStorage.getItem('calRideUser');
-  
+
   const isLoggedIn = Boolean(userFromUrl || storedUser);
 
   const [userName, setUserName] = useState(() => {
@@ -158,7 +160,7 @@ const AppContent = () => {
     if (userVal) {
       const name = userVal.includes('@') ? userVal.split('@')[0] : userVal;
       setUserName(name.charAt(0).toUpperCase() + name.slice(1));
-      
+
       // Resolve role and vendorId dynamically for the active user (URL or session)
       sessionStorage.setItem('calRideUser', userVal);
       fetch(`http://localhost:5004/api/user-role/${userVal}`)
@@ -296,9 +298,9 @@ const AppContent = () => {
             )}
           </div>
           {/* Car illustration - white sedan, aligned bottom right */}
-          <img 
-            src="/white_taxi.jpg" 
-            alt="White Sedan" 
+          <img
+            src="/white_taxi.jpg"
+            alt="White Sedan"
             style={{
               position: 'absolute',
               right: 0,
@@ -380,19 +382,19 @@ const AppContent = () => {
                   <div style={{ width: '32px', height: '32px', background: '#1f2937', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Car size={16} color="#fbbf24" />
                   </div>
-                  <span style={{ fontSize: '0.72rem', color: '#9ca3af', lineHeight: '1.2' }}>Real-time<br/>Tracking</span>
+                  <span style={{ fontSize: '0.72rem', color: '#9ca3af', lineHeight: '1.2' }}>Real-time<br />Tracking</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <div style={{ width: '32px', height: '32px', background: '#1f2937', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
                   </div>
-                  <span style={{ fontSize: '0.72rem', color: '#9ca3af', lineHeight: '1.2' }}>Safe &<br/>Reliable</span>
+                  <span style={{ fontSize: '0.72rem', color: '#9ca3af', lineHeight: '1.2' }}>Safe &<br />Reliable</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <div style={{ width: '32px', height: '32px', background: '#1f2937', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Clock size={16} color="#fbbf24" />
                   </div>
-                  <span style={{ fontSize: '0.72rem', color: '#9ca3af', lineHeight: '1.2' }}>Timely<br/>Arrivals</span>
+                  <span style={{ fontSize: '0.72rem', color: '#9ca3af', lineHeight: '1.2' }}>Timely<br />Arrivals</span>
                 </div>
               </div>
             </div>
@@ -415,7 +417,7 @@ const AppContent = () => {
                 boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
               }}>
                 <p style={{ color: 'white', fontWeight: '700', fontSize: '0.85rem', margin: '0 0 0.2rem 0' }}>Scan to open</p>
-                <p style={{ color: '#6b7280', fontSize: '0.68rem', margin: '0 0 0.85rem 0', lineHeight: '1.4' }}>Open on your mobile<br/>for the best experience</p>
+                <p style={{ color: '#6b7280', fontSize: '0.68rem', margin: '0 0 0.85rem 0', lineHeight: '1.4' }}>Open on your mobile<br />for the best experience</p>
                 {/* QR with scanner line */}
                 <div style={{ position: 'relative', display: 'inline-block' }}>
                   <div style={{ position: 'relative', border: '2px solid #fbbf24', borderRadius: '10px', padding: '0.4rem', background: '#000000', overflow: 'hidden' }}>
@@ -436,26 +438,26 @@ const AppContent = () => {
               </div>
 
               {/* Phone mockups */}
-              <div style={{ 
+              <div style={{
                 flexShrink: 0,
                 background: '#000000',
                 height: '240px',
                 width: '520px',
-                display: 'flex', 
+                display: 'flex',
                 alignItems: 'flex-start',
                 justifyContent: 'flex-start',
                 overflow: 'hidden',
               }}>
-                <img 
-                  src="/mockups.png?v=7" 
-                  alt="App Mockups" 
-                  style={{ 
-                    height: '540px', 
+                <img
+                  src="/mockups.png?v=7"
+                  alt="App Mockups"
+                  style={{
+                    height: '540px',
                     objectFit: 'contain',
                     objectPosition: 'top left',
                     marginTop: '-1.5rem',
                     mixBlendMode: 'lighten',
-                  }} 
+                  }}
                 />
               </div>
             </div>
@@ -509,7 +511,7 @@ const AppContent = () => {
             overflowY: 'auto',
             boxSizing: 'border-box'
           }}>
-            <button 
+            <button
               onClick={() => closeBookingModal()}
               style={{
                 position: 'absolute',
@@ -569,7 +571,7 @@ const AppContent = () => {
                   </div>
                 </div>
 
-                <button 
+                <button
                   onClick={() => closeBookingModal()}
                   style={{ background: 'var(--bg-dark)', color: 'white', border: 'none', padding: '0.75rem 2.5rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '1rem' }}
                 >
@@ -581,7 +583,7 @@ const AppContent = () => {
                 <h3 style={{ fontSize: '1.6rem', fontWeight: '800', marginBottom: '1.5rem', color: '#111' }}>
                   Book Your Ride
                 </h3>
-                
+
                 <form onSubmit={handleBookingSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Departure Address</label>
@@ -610,8 +612,8 @@ const AppContent = () => {
                   <div style={{ display: 'flex', gap: '1rem' }}>
                     <div style={{ flex: 1 }}>
                       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Date & Time</label>
-                      <input 
-                        type="datetime-local" 
+                      <input
+                        type="datetime-local"
                         required
                         min={(() => {
                           const now = new Date();
@@ -626,7 +628,7 @@ const AppContent = () => {
 
                     <div style={{ width: '120px' }}>
                       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Passengers</label>
-                      <select 
+                      <select
                         value={bookingDetails.members}
                         onChange={(e) => setBookingDetails({ ...bookingDetails, members: e.target.value })}
                         style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid var(--border-color)', outline: 'none', background: 'white' }}
@@ -717,7 +719,7 @@ const AppContent = () => {
                                 justifyContent: 'center',
                                 margin: '0.2rem 0'
                               }}>
-                               {/* Cushion (Left side) */}
+                                {/* Cushion (Left side) */}
                                 <div style={{
                                   width: '16px',
                                   height: '16px',
@@ -756,7 +758,7 @@ const AppContent = () => {
 
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Special Instructions / Requirements (Optional)</label>
-                    <textarea 
+                    <textarea
                       placeholder="e.g. Wheelchair access, pet friendly, extra luggage space..."
                       value={bookingDetails.notes}
                       onChange={(e) => setBookingDetails({ ...bookingDetails, notes: e.target.value })}
@@ -768,7 +770,7 @@ const AppContent = () => {
                     ⚠️ The booking amount will be deducted directly from your salary.
                   </div>
 
-                  <button 
+                  <button
                     type="submit"
                     style={{
                       background: '#fbbf24',
@@ -804,7 +806,7 @@ const AppContent = () => {
             border: '1px solid #374151', padding: '2rem', width: '100%', maxWidth: '440px',
             boxShadow: '0 25px 50px rgba(0,0,0,0.5)', position: 'relative'
           }}>
-            <button 
+            <button
               onClick={() => setShowRulesModal(false)}
               style={{
                 position: 'absolute', top: '1rem', right: '1rem', background: '#374151',
@@ -820,7 +822,7 @@ const AppContent = () => {
             <p style={{ fontSize: '0.85rem', color: '#9ca3af', marginBottom: '1.5rem', lineHeight: '1.4' }}>
               These rules are configured in the EMS portal and apply to all ride bookings automatically.
             </p>
-            
+
             {loadingRules ? (
               <div style={{ textAlign: 'center', padding: '1.5rem', color: '#9ca3af' }}>Loading rules...</div>
             ) : rules ? (
