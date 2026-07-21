@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Settings as SettingsIcon, X, CreditCard, Car, Briefcase, Eye,
-  User, Calendar, MapPin, Users, ChevronRight, ArrowLeft, Trash2, Plus,
+  User, Calendar, MapPin, Users, ChevronRight, ArrowLeft, Trash2, Plus, Mail, Save,
 } from 'lucide-react';
 import { MODULE_REGISTRY, loadPrefsForType, savePrefsForType } from '../modules';
 
@@ -181,7 +181,7 @@ const ClearDataPanel = ({ onClose }) => {
             <ul style={{ paddingLeft: '1.2rem', margin: 0, lineHeight: '1.6' }}>
               <li>All scheduled rides, history, and booking logs</li>
               <li>All registered fleet vehicles and transport categories</li>
-              <li>All vendor associate accounts and billing addresses</li>
+              <li>All vendor associate accounts and preferences</li>
               <li>All assigned drivers and transport personnel</li>
               <li>All saved payment methods and system notifications</li>
             </ul>
@@ -369,9 +369,106 @@ const Settings = () => {
     localStorage.setItem('calRideDarkMode', String(next));
   };
 
-  const goBack = () => {
-    if (prefSubPanel) setPrefSubPanel(null);
-    else setActivePanel(null);
+  // ── Support Email Settings Panel ──────────────────────────────────
+  const SupportEmailPanel = ({ onClose }) => {
+    const [supportEmail, setSupportEmail] = useState('support@calems.com');
+    const [emailNotifications, setEmailNotifications] = useState(true);
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [toastMsg, setToastMsg] = useState(null);
+
+    useEffect(() => {
+      fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/configurations`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.supportEmail) setSupportEmail(data.supportEmail);
+          if (typeof data.emailNotifications === 'boolean') setEmailNotifications(data.emailNotifications);
+        })
+        .catch(err => console.error(err))
+        .finally(() => setLoading(false));
+    }, []);
+
+    const handleSave = async (e) => {
+      e.preventDefault();
+      setSaving(true);
+      try {
+        const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/configurations/support-email`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ supportEmail, emailNotifications })
+        });
+        if (res.ok) {
+          setToastMsg('Support & Compliance email settings saved!');
+          setTimeout(() => setToastMsg(null), 3000);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setSaving(false);
+      }
+    };
+
+    return (
+      <Panel>
+        {toastMsg && (
+          <div style={{ background: '#ecfdf5', border: '1px solid #6ee7b7', color: '#047857', padding: '0.75rem 1rem', borderRadius: '8px', marginBottom: '1rem', fontWeight: '700', fontSize: '0.85rem' }}>
+            ✓ {toastMsg}
+          </div>
+        )}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+          <h3 style={{ fontSize: '1.2rem', margin: 0, fontWeight: '800' }}>Raise Ticket & Compliance Email Settings</h3>
+          <button onClick={onClose} style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '0.5rem', display: 'flex', alignItems: 'center', borderRadius: '50%' }}>
+            <X size={18} color="#374151" />
+          </button>
+        </div>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1.5rem' }}>
+          Configure the target email address where all user support tickets, feedback, and compliance reports will be dispatched.
+        </p>
+
+        {loading ? (
+          <p style={{ fontSize: '0.85rem', color: '#9ca3af' }}>Loading settings...</p>
+        ) : (
+          <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', color: '#374151', marginBottom: '0.3rem' }}>
+                Target Support & Compliance Email Address *
+              </label>
+              <input
+                type="email"
+                value={supportEmail}
+                onChange={(e) => setSupportEmail(e.target.value)}
+                placeholder="e.g. support@calride.com"
+                style={{ width: '100%', padding: '0.65rem 0.75rem', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '0.9rem', outline: 'none' }}
+                required
+              />
+              <span style={{ fontSize: '0.75rem', color: '#6b7280', marginTop: '0.3rem', display: 'block' }}>
+                All tickets raised via the top <strong>?</strong> icon or Raise Ticket portal will send an email notification copy to this address.
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 0', borderTop: '1px solid #f3f4f6' }}>
+              <div>
+                <span style={{ fontSize: '0.9rem', fontWeight: '700', color: '#111827', display: 'block' }}>Instant Email Dispatch</span>
+                <span style={{ fontSize: '0.78rem', color: '#6b7280' }}>Automatically email support inbox when a ticket/report is submitted</span>
+              </div>
+              <VisToggle checked={emailNotifications} onChange={(e) => setEmailNotifications(e.target.checked)} />
+            </div>
+
+            <button
+              type="submit"
+              disabled={saving}
+              style={{
+                alignSelf: 'flex-start', background: '#111827', color: 'white', border: 'none',
+                padding: '0.65rem 1.4rem', borderRadius: '8px', fontWeight: '700',
+                fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem'
+              }}
+            >
+              <Save size={16} /> {saving ? 'Saving...' : 'Save Email Settings'}
+            </button>
+          </form>
+        )}
+      </Panel>
+    );
   };
 
   // ── circle helper ────────────────────────────────────────────────
@@ -527,7 +624,7 @@ const Settings = () => {
           const activePrefs = getPrefs(activeType);
           
           const isSuper = activeRole === 'superadmin';
-          const showSub = isSuper || activePrefs['pref_subscriptions']?.visible !== false;
+          const showSupportMail = isSuper || activePrefs['pref_supportEmail']?.visible !== false;
           const showAssoc = isSuper || activePrefs['pref_transportAssociate']?.visible !== false;
           const showApp = isSuper || activePrefs['pref_appearance']?.visible !== false;
           const showCats = isSuper || activePrefs['pref_vehicleCategories']?.visible !== false;
@@ -536,7 +633,7 @@ const Settings = () => {
           return (
             <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap', marginTop: '2rem' }}>
               {isSuper && renderCircle('preferences',       'Set Preferences',     SettingsIcon)}
-              {showSub && renderCircle('subscriptions',     'Subscriptions',       CreditCard  )}
+              {showSupportMail && renderCircle('supportEmail', 'Raise Ticket Mail', Mail)}
               {showAssoc && renderCircle('transportAssociate','Transport Associate',  Briefcase   )}
               {showApp && renderCircle('appearance',        'App Appearance',      Eye         )}
               {showCats && renderCircle('vehicleCategories', 'Vehicle Categories',  Car         )}
@@ -585,17 +682,9 @@ const Settings = () => {
           </Panel>
         )}
 
-        {/* ── Subscriptions ─────────────────────────────────────── */}
-        {activePanel === 'subscriptions' && (
-          <Panel>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-              <h3 style={{ fontSize: '1.2rem', margin: 0 }}>Subscriptions</h3>
-              <button onClick={() => setActivePanel(null)} style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '0.5rem', display: 'flex', alignItems: 'center', borderRadius: '50%' }}>
-                <X size={18} color="#374151" />
-              </button>
-            </div>
-            <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>No active subscriptions found.</p>
-          </Panel>
+        {/* ── Support & Ticket Email ───────────────────────────── */}
+        {activePanel === 'supportEmail' && (
+          <SupportEmailPanel onClose={() => setActivePanel(null)} />
         )}
 
         {/* ── Fleets ───────────────────────────────────────────── */}

@@ -59,6 +59,7 @@ const AppPromo = () => {
             alignItems: 'center',
             gap: '0.5rem',
             marginBottom: '1.5rem',
+            whiteSpace: 'nowrap',
             boxShadow: '0 4px 14px rgba(251, 191, 36, 0.4)'
           }}
         >

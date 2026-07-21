@@ -59,7 +59,7 @@ const Dashboard = () => {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '400px', gap: '1rem' }}>
         <div style={{ width: '40px', height: '40px', border: '3px solid #f3f4f6', borderTopColor: '#fbbf24', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', fontWeight: '500' }}>Aggregating calRide intelligence...</p>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', fontWeight: '500' }}>Loading dashboard...</p>
       </div>
     );
   }
@@ -251,8 +251,8 @@ const Dashboard = () => {
       {/* Page Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h2 style={{ fontSize: '1.8rem', fontWeight: '800', color: 'var(--text-dark)', margin: '0 0 0.25rem 0' }}>calRide Analytics</h2>
-          <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: 0 }}>Real-time overview of bookings, vehicles, drivers, and vendor operations.</p>
+          <h2 style={{ fontSize: '1.8rem', fontWeight: '800', color: 'var(--text-dark)', margin: '0 0 0.25rem 0' }}>Dashboard</h2>
+          <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: 0 }}>Overview of bookings, vehicles, drivers, and vendors.</p>
         </div>
         
         <button 
@@ -496,6 +496,7 @@ const Dashboard = () => {
                     <th style={{ padding: '0.75rem 1rem' }}>Destination</th>
                     <th style={{ padding: '0.75rem 1rem' }}>Date & Time</th>
                     <th style={{ padding: '0.75rem 1rem' }}>Vehicle</th>
+                    <th style={{ padding: '0.75rem 1rem' }}>Assigned Driver</th>
                     <th style={{ padding: '0.75rem 1rem' }}>Seat(s)</th>
                     <th style={{ padding: '0.75rem 1rem' }}>Passengers</th>
                     <th style={{ padding: '0.75rem 1rem' }}>Payment</th>
@@ -505,7 +506,7 @@ const Dashboard = () => {
                 <tbody>
                   {filteredBookings.length === 0 ? (
                     <tr>
-                      <td colSpan={10} style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>No matching bookings found.</td>
+                      <td colSpan={11} style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>No matching bookings found.</td>
                     </tr>
                   ) : (
                     filteredBookings.map((b) => (
@@ -531,6 +532,25 @@ const Dashboard = () => {
                         <td style={{ padding: '1rem' }}>{b.destination}</td>
                         <td style={{ padding: '1rem', color: 'var(--text-muted)' }}>{new Date(b.date).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
                         <td style={{ padding: '1rem' }}>{b.vehicleType}</td>
+                        <td style={{ padding: '1rem', fontWeight: '600' }}>
+                          {b.assignedDriver ? (
+                            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                              <span style={{ color: '#111827' }}>{b.assignedDriver?.name || 'Driver Assigned'}</span>
+                              {b.driverAcceptance && (
+                                <span style={{
+                                  fontSize: '0.65rem',
+                                  fontWeight: '700',
+                                  color: b.driverAcceptance === 'accepted' ? '#10b981' : b.driverAcceptance === 'rejected' ? '#ef4444' : '#f59e0b',
+                                  textTransform: 'uppercase'
+                                }}>
+                                  ● {b.driverAcceptance}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span style={{ color: '#9ca3af', fontStyle: 'italic', fontSize: '0.8rem' }}>Unassigned</span>
+                          )}
+                        </td>
                         <td style={{ padding: '1rem', fontWeight: '600', color: '#10b981' }}>{b.selectedSeat || 'N/A'}</td>
                         <td style={{ padding: '1rem', textAlign: 'center' }}>{b.passengers || 1}</td>
                         <td style={{ padding: '1rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>{b.paymentMethod || 'Salary Deduction'}</td>

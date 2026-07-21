@@ -45,22 +45,20 @@ const vehicleSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
-  gpsProvider: {
-    type: String,
-    default: ''
+  seatingConfig: {
+    frontRight: { type: Boolean, default: true },
+    backLeft: { type: Boolean, default: true },
+    backCenter: { type: Boolean, default: true },
+    backRight: { type: Boolean, default: true }
   },
-  gpsApiKey: {
-    type: String,
-    default: ''
-  },
-  gpsBaseUrl: {
-    type: String,
-    default: ''
-  },
-  gpsDeviceId: {
-    type: String,
-    default: ''
-  },
+  customSeats: [
+    {
+      id: { type: String },
+      label: { type: String },
+      row: { type: String, default: 'Row 1' },
+      position: { type: String, default: 'Left' }
+    }
+  ],
   isActive: {
     type: Boolean,
     default: true

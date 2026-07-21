@@ -244,7 +244,7 @@ const AppContent = () => {
 
       <div style={{ width: '100%', maxWidth: '100%', margin: '0 auto', padding: '1.5rem 5% 3rem 5%' }}>
         {/* ── Hero Banner ────────────────────────────────────────────── */}
-        <div style={{
+        <div className="hero-banner-card" style={{
           background: 'var(--card-bg)',
           borderRadius: '20px',
           display: 'flex',
@@ -262,17 +262,6 @@ const AppContent = () => {
               <h1 style={{ fontSize: '2.1rem', fontWeight: '700', color: 'var(--text-dark)', margin: 0 }}>
                 Hello, {userName}!&nbsp;<span style={{ fontSize: '1.8rem' }}>👋</span>
               </h1>
-              <span style={{
-                fontSize: '0.75rem',
-                background: 'var(--accent-yellow, #fbbf24)',
-                color: '#111',
-                padding: '0.25rem 0.75rem',
-                borderRadius: '20px',
-                fontWeight: '800',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                boxShadow: '0 2px 5px rgba(251,191,36,0.2)'
-              }}>{userRole}</span>
             </div>
             {userRole === 'vendor' ? (
               <>
@@ -354,6 +343,7 @@ const AppContent = () => {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.5rem',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   Book a Ride Now <ArrowRight size={18} />

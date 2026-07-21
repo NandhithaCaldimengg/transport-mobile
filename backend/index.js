@@ -6,12 +6,13 @@ const { Client } = require('@googlemaps/google-maps-services-js');
 const bcrypt = require('bcryptjs');
 
 const Booking = require('./models/Booking');
-const BillingAddress = require('./models/BillingAddress');
 const PaymentMethod = require('./models/PaymentMethod');
 const Vendor = require('./models/Vendor');
 const Vehicle = require('./models/Vehicle');
 const Driver = require('./models/Driver');
 const Notification = require('./models/Notification');
+const AppConfig = require('./models/AppConfig');
+const SupportTicket = require('./models/SupportTicket');
 const GpsService = require('./services/GpsService');
 const nodemailer = require('nodemailer');
 
@@ -187,31 +188,7 @@ app.get('/api/bookings', async (req, res) => {
   }
 });
 
-app.get('/api/billing-addresses', async (req, res) => {
-  try {
-    const addresses = await BillingAddress.find({ tenant: 'ems_transport' });
-    res.json(addresses);
-  } catch (error) {
-    res.status(500).json({ error: 'Server error' });
-  }
-});
 
-app.post('/api/billing-addresses', async (req, res) => {
-  try {
-    const { addressLine1, city, country, isDefault } = req.body;
-    const newAddress = new BillingAddress({
-      tenant: 'ems_transport',
-      addressLine1,
-      city,
-      country,
-      isDefault: isDefault || false
-    });
-    const savedAddress = await newAddress.save();
-    res.status(201).json(savedAddress);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to add billing address' });
-  }
-});
 
 app.get('/api/payment-methods', async (req, res) => {
   try {
@@ -309,7 +286,7 @@ app.get('/api/bookings/:id/track', async (req, res) => {
   try {
     const booking = await Booking.findById(req.params.id)
       .populate('assignedDriver');
-    
+
     if (!booking) {
       return res.status(404).json({ error: 'Booking not found' });
     }
@@ -336,7 +313,7 @@ app.get('/api/bookings/:id/track', async (req, res) => {
     }
 
     const gpsData = await GpsService.getVehicleLocation(vehicle);
-    
+
     res.json({
       ...gpsData,
       vehicleName: vehicle.name,
@@ -353,7 +330,7 @@ app.get('/api/bookings/:id/track', async (req, res) => {
 app.post('/api/bookings', async (req, res) => {
   try {
     const { pickup, destination, passengers, date, vehicleType, price, paymentMethod, passengerName, selectedSeat } = req.body;
-    
+
     // Check if the seat is already booked for this vehicle on this day
     if (selectedSeat) {
       const d = new Date(date || new Date());
@@ -373,7 +350,7 @@ app.post('/api/bookings', async (req, res) => {
         return res.status(400).json({ error: `Seat ${selectedSeat} is already booked for this vehicle on this day.` });
       }
     }
-    
+
     // Find the vehicle by its name to identify the owner vendor
     const vehicle = await Vehicle.findOne({ tenant: 'ems_transport', name: vehicleType });
     const resolvedVendorId = vehicle ? vehicle.vendorId : null;
@@ -410,6 +387,9 @@ app.post('/api/bookings', async (req, res) => {
       notification.save().catch(err => console.error('Notification save error:', err));
     }
 
+    // Send passenger confirmation email containing booked seat number
+    sendPassengerDriverEmail(savedBooking).catch(err => console.error('Booking email error:', err));
+
     res.status(201).json(savedBooking);
   } catch (error) {
     res.status(500).json({ error: 'Failed to create booking' });
@@ -419,7 +399,7 @@ app.post('/api/bookings', async (req, res) => {
 app.put('/api/bookings/:id', async (req, res) => {
   try {
     const { status, assignedVendor, assignedDriver, pickup, destination, passengers, date, vehicleType, price, paymentMethod } = req.body;
-    
+
     // Fetch previous state to compare changes
     const previousBooking = await Booking.findById(req.params.id);
     if (!previousBooking) {
@@ -429,20 +409,24 @@ app.put('/api/bookings/:id', async (req, res) => {
     const updateData = {};
     if (status) updateData.status = status;
     if (assignedVendor !== undefined) updateData.assignedVendor = assignedVendor || null;
-    if (assignedDriver !== undefined) updateData.assignedDriver = assignedDriver || null;
-    if (pickup) updateData.pickup = pickup;
-    if (destination) updateData.destination = destination;
-    if (passengers) updateData.passengers = passengers;
-    if (date) updateData.date = date;
-    if (vehicleType) updateData.vehicleType = vehicleType;
-    if (price !== undefined) updateData.price = price;
-    if (paymentMethod) updateData.paymentMethod = paymentMethod;
+    if (assignedDriver !== undefined) {
+      updateData.assignedDriver = assignedDriver || null;
+      updateData.driverAcceptance = assignedDriver ? 'pending' : 'pending';
+      updateData.driverRejectionReason = '';
+    }
+    if (boardingPoint !== undefined) updateData.boardingPoint = boardingPoint;
+    if (droppingPoint !== undefined) updateData.droppingPoint = droppingPoint;
 
     const booking = await Booking.findByIdAndUpdate(
       req.params.id,
       updateData,
       { new: true }
     ).populate('assignedVendor').populate({ path: 'assignedDriver', populate: { path: 'vehicleId' } });
+
+    // Re-send passenger email if boarding/dropping points updated
+    if (boardingPoint !== undefined || droppingPoint !== undefined) {
+      sendPassengerDriverEmail(booking).catch(err => console.error(err));
+    }
 
     // 1. Notify vendor if booking is assigned to them
     if (assignedVendor && String(previousBooking.assignedVendor) !== String(assignedVendor)) {
@@ -472,70 +456,20 @@ app.put('/api/bookings/:id', async (req, res) => {
       });
       passNotif.save().catch(err => console.error(err));
 
-      // Notify Driver
+      // Notify Driver (with interactive assignment request)
       const drivNotif = new Notification({
         tenant: 'ems_transport',
         userId: assignedDriver,
         role: 'driver',
-        message: `You have been assigned a new ride by ${vendorName}: ${booking.pickup} → ${booking.destination}`
+        message: `New Ride Assignment from ${vendorName}: ${booking.pickup} → ${booking.destination}`,
+        bookingId: booking._id,
+        type: 'driver_assignment_request',
+        actionStatus: 'pending'
       });
       drivNotif.save().catch(err => console.error(err));
 
-      // Send Email to Passenger with Driver Details & Live Tracking Link
-      getPassengerEmail(booking.passengerName).then(passengerEmail => {
-        if (passengerEmail) {
-          const driverEmail = booking.assignedDriver?.email || 'N/A';
-          const trackingLink = `${process.env.CLIENT_URL || 'http://localhost:5174'}/?track=${booking._id}`;
-
-          const emailHtml = `
-            <div style="font-family: Arial, sans-serif; padding: 20px; color: #333; max-width: 600px; border: 1px solid #e2e8f0; border-radius: 12px;">
-              <h2 style="color: #fbbf24; margin-top: 0; font-size: 1.5rem;">Your Ride Partner has been Assigned!</h2>
-              <p>Hi <strong>${booking.passengerName}</strong>,</p>
-              <p>Your transport request from <strong>${booking.pickup}</strong> to <strong>${booking.destination}</strong> has been assigned a driver by <strong>${vendorName}</strong>.</p>
-              
-              <h3 style="border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; margin-top: 24px; font-size: 1.1rem; color: #111827;">Driver & Vehicle Details</h3>
-              <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 0.95rem;">
-                <tr>
-                  <td style="padding: 6px 0; font-weight: bold; width: 150px; color: #4b5563;">Driver Name:</td>
-                  <td style="padding: 6px 0; color: #111827;">${driverName}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">Phone Number:</td>
-                  <td style="padding: 6px 0; color: #111827;">${driverPhone}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">Email Address:</td>
-                  <td style="padding: 6px 0; color: #111827;">${driverEmail}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">Vehicle Model:</td>
-                  <td style="padding: 6px 0; color: #111827;">${vehicleName}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">License Plate:</td>
-                  <td style="padding: 6px 0; font-family: monospace; font-weight: bold; color: #111827;">${plateNumber}</td>
-                </tr>
-              </table>
-
-              <div style="text-align: center; margin-top: 30px; margin-bottom: 15px;">
-                <a href="${trackingLink}" style="background: #111827; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; font-size: 0.95rem;">
-                  Track Ride Live
-                </a>
-              </div>
-              
-              <p style="font-size: 0.8rem; color: #9ca3af; margin-top: 30px; text-align: center; border-top: 1px solid #f1f5f9; padding-top: 15px;">
-                Thank you for riding with oneMile Transport.
-              </p>
-            </div>
-          `;
-
-          sendEmail({
-            to: passengerEmail,
-            subject: `Ride Partner Assigned: ${driverName} [${plateNumber}]`,
-            html: emailHtml
-          }).catch(err => console.error('Failed to send passenger assignment email:', err));
-        }
-      }).catch(err => console.error('Failed to resolve passenger email:', err));
+      // Send Email to Passenger with Driver Details
+      sendPassengerDriverEmail(booking).catch(err => console.error(err));
     }
 
     // 3. Notify vendor + passenger on status changes
@@ -586,6 +520,162 @@ app.put('/api/bookings/:id', async (req, res) => {
   }
 });
 
+async function sendPassengerDriverEmail(bookingDoc) {
+  try {
+    const booking = await Booking.findById(bookingDoc._id || bookingDoc)
+      .populate('assignedVendor')
+      .populate({ path: 'assignedDriver', populate: { path: 'vehicleId' } });
+    if (!booking) return;
+
+    const passengerEmail = await getPassengerEmail(booking.passengerName);
+    if (!passengerEmail) return;
+
+    const driverName = booking.assignedDriver?.name || 'Driver';
+    const driverPhone = booking.assignedDriver?.phone || 'N/A';
+    const driverEmail = booking.assignedDriver?.email || 'N/A';
+    const vehicleName = booking.assignedDriver?.vehicleId?.name || booking.vehicleType || 'Cab';
+    const plateNumber = booking.assignedDriver?.vehicleId?.plateNumber || 'N/A';
+    const vendorName = booking.assignedVendor?.name || 'Vendor';
+
+    const boardingHtml = booking.boardingPoint ? `
+      <tr>
+        <td style="padding: 6px 0; font-weight: bold; color: #059669; width: 170px;">Boarding Point:</td>
+        <td style="padding: 6px 0; color: #059669; font-weight: bold; background: #ecfdf5; border-radius: 4px; padding-left: 6px;">${booking.boardingPoint}</td>
+      </tr>` : '';
+
+    const droppingHtml = booking.droppingPoint ? `
+      <tr>
+        <td style="padding: 6px 0; font-weight: bold; color: #2563eb; width: 170px;">Dropping Point:</td>
+        <td style="padding: 6px 0; color: #2563eb; font-weight: bold; background: #eff6ff; border-radius: 4px; padding-left: 6px;">${booking.droppingPoint}</td>
+      </tr>` : '';
+
+    const emailHtml = `
+      <div style="font-family: Arial, sans-serif; padding: 20px; color: #333; max-width: 600px; border: 1px solid #e2e8f0; border-radius: 12px;">
+        <h2 style="color: #fbbf24; margin-top: 0; font-size: 1.5rem;">Your Ride Partner & Trip Details</h2>
+        <p>Hi <strong>${booking.passengerName}</strong>,</p>
+        <p>Your transport request from <strong>${booking.pickup}</strong> to <strong>${booking.destination}</strong> has been updated with assigned driver & trip details.</p>
+        
+        <h3 style="border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; margin-top: 24px; font-size: 1.1rem; color: #111827;">Trip & Driver Details</h3>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 0.95rem;">
+          <tr>
+            <td style="padding: 6px 0; font-weight: bold; width: 170px; color: #4b5563;">Departure (Pickup):</td>
+            <td style="padding: 6px 0; color: #111827; font-weight: bold;">${booking.pickup}</td>
+          </tr>
+          ${boardingHtml}
+          <tr>
+            <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">Destination Address:</td>
+            <td style="padding: 6px 0; color: #111827; font-weight: bold;">${booking.destination}</td>
+          </tr>
+          ${droppingHtml}
+          <tr>
+            <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">Booked Seat Number:</td>
+            <td style="padding: 6px 0; color: #111827; font-weight: bold; background: #f3f4f6; padding-left: 6px; border-radius: 4px;">${booking.selectedSeat || 'N/A'}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">Scheduled Date & Time:</td>
+            <td style="padding: 6px 0; color: #111827;">${new Date(booking.date).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">Driver Name:</td>
+            <td style="padding: 6px 0; color: #111827;">${driverName}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">Phone Number:</td>
+            <td style="padding: 6px 0; color: #111827;">${driverPhone}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">Email Address:</td>
+            <td style="padding: 6px 0; color: #111827;">${driverEmail}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">Vehicle Model:</td>
+            <td style="padding: 6px 0; color: #111827;">${vehicleName}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; font-weight: bold; color: #4b5563;">License Plate:</td>
+            <td style="padding: 6px 0; font-family: monospace; font-weight: bold; color: #111827;">${plateNumber}</td>
+          </tr>
+        </table>
+        
+        <p style="font-size: 0.8rem; color: #9ca3af; margin-top: 30px; text-align: center; border-top: 1px solid #f1f5f9; padding-top: 15px;">
+          Thank you for riding with oneMile Transport.
+        </p>
+      </div>
+    `;
+
+    await sendEmail({
+      to: passengerEmail,
+      subject: `Ride Details Updated: Driver ${driverName} [${plateNumber}]`,
+      html: emailHtml
+    });
+  } catch (err) {
+    console.error('Error sending passenger driver email:', err);
+  }
+}
+
+// Driver respond to assignment request (Accept / Reject with Reason)
+app.post('/api/bookings/:id/respond-assignment', async (req, res) => {
+  try {
+    const { response, reason, boardingPoint, droppingPoint, notificationId } = req.body; // response: 'accepted' | 'rejected'
+    const booking = await Booking.findById(req.params.id).populate('assignedVendor').populate('assignedDriver');
+    if (!booking) return res.status(404).json({ error: 'Booking not found' });
+
+    if (notificationId) {
+      await Notification.findByIdAndUpdate(notificationId, { actionStatus: response, isRead: true });
+    }
+
+    if (response === 'accepted') {
+      booking.driverAcceptance = 'accepted';
+      booking.driverRejectionReason = '';
+      if (boardingPoint !== undefined) booking.boardingPoint = boardingPoint;
+      if (droppingPoint !== undefined) booking.droppingPoint = droppingPoint;
+      await booking.save();
+
+      // Send passenger confirmation email with boarding & dropping points if added
+      sendPassengerDriverEmail(booking).catch(err => console.error(err));
+
+      // Notify vendor that driver accepted
+      if (booking.assignedVendor) {
+        const vendorId = booking.assignedVendor._id || booking.assignedVendor;
+        await new Notification({
+          tenant: 'ems_transport',
+          userId: String(vendorId),
+          role: 'vendor',
+          message: `Driver "${booking.assignedDriver?.name || 'Driver'}" ACCEPTED assignment for booking #${booking.bookingId || booking._id}`,
+          bookingId: booking._id,
+          type: 'driver_response'
+        }).save();
+      }
+      return res.json({ success: true, booking });
+    } else if (response === 'rejected') {
+      const driverName = booking.assignedDriver?.name || 'Driver';
+      booking.driverAcceptance = 'rejected';
+      booking.driverRejectionReason = reason || 'No reason provided';
+      booking.assignedDriver = null; // Unassign driver so vendor can re-assign
+      await booking.save();
+
+      // Notify vendor with the rejection reason
+      if (booking.assignedVendor) {
+        const vendorId = booking.assignedVendor._id || booking.assignedVendor;
+        await new Notification({
+          tenant: 'ems_transport',
+          userId: String(vendorId),
+          role: 'vendor',
+          message: `Driver "${driverName}" REJECTED ride assignment for booking #${booking.bookingId || booking._id}. Reason: ${reason || 'Not specified'}. Please assign another driver.`,
+          bookingId: booking._id,
+          type: 'driver_response'
+        }).save();
+      }
+      return res.json({ success: true, booking });
+    }
+
+    res.status(400).json({ error: 'Invalid response type. Must be accepted or rejected.' });
+  } catch (err) {
+    console.error('Error handling driver response:', err);
+    res.status(500).json({ error: 'Server error processing driver response' });
+  }
+});
+
 app.put('/api/bookings/:id/cancel', async (req, res) => {
   try {
     const booking = await Booking.findByIdAndUpdate(
@@ -596,7 +686,7 @@ app.put('/api/bookings/:id/cancel', async (req, res) => {
     if (!booking) {
       return res.status(404).json({ error: 'Booking not found' });
     }
-    
+
     // Notify vendor if cancelled
     if (booking.assignedVendor) {
       await new Notification({
@@ -877,13 +967,13 @@ app.post('/api/login', async (req, res) => {
       const u = username.toLowerCase().trim();
       const emsNewDb = mongoose.connection.useDb('ems_new');
       const orgs = await emsNewDb.collection('organizations').find({}).toArray();
-      
+
       for (const org of orgs) {
         const tenantId = org.tenantId;
         if (!tenantId) continue;
         const dbName = `ems_tenant_${tenantId.toLowerCase().trim()}`;
         const tenantDb = mongoose.connection.useDb(dbName);
-        
+
         const candidates = await tenantDb.collection('candidates').find({}).toArray();
         const candidate = candidates.find(c => {
           const fullName = `${c.firstName || ''} ${c.lastName || ''}`.trim().toLowerCase();
@@ -1037,7 +1127,7 @@ app.get('/api/drivers', async (req, res) => {
     if (req.query.vendorId) {
       const vehicles = await Vehicle.find({ tenant: 'ems_transport', vendorId: req.query.vendorId, isActive: true });
       const vehicleIds = vehicles.map(v => v._id);
-      
+
       filter.$or = [
         { vendorId: req.query.vendorId },
         { vehicleId: { $in: vehicleIds } }
@@ -1104,7 +1194,7 @@ app.delete('/api/drivers/:id', async (req, res) => {
 app.get('/api/user-role/:username', async (req, res) => {
   try {
     const username = req.params.username.toLowerCase();
-    
+
     // Check Vendor
     const vendor = await Vendor.findOne({
       tenant: 'ems_transport',
@@ -1117,7 +1207,7 @@ app.get('/api/user-role/:username', async (req, res) => {
     if (vendor) {
       return res.json({ role: 'vendor', id: String(vendor._id) });
     }
-    
+
     // Check Driver
     const driver = await Driver.findOne({
       tenant: 'ems_transport',
@@ -1137,18 +1227,18 @@ app.get('/api/user-role/:username', async (req, res) => {
       }
       return res.json({ role: 'driver', id: String(driver._id), vendorId: resolvedVendorId ? String(resolvedVendorId) : null });
     }
-    
+
     // Check EMS database for candidate details and role
     try {
       const emsNewDb = mongoose.connection.useDb('ems_new');
       const orgs = await emsNewDb.collection('organizations').find({}).toArray();
-      
+
       for (const org of orgs) {
         const tenantId = org.tenantId;
         if (!tenantId) continue;
         const dbName = `ems_tenant_${tenantId.toLowerCase().trim()}`;
         const tenantDb = mongoose.connection.useDb(dbName);
-        
+
         const candidates = await tenantDb.collection('candidates').find({}).toArray();
         const candidate = candidates.find(c => {
           const fullName = `${c.firstName || ''} ${c.lastName || ''}`.trim().toLowerCase();
@@ -1158,7 +1248,7 @@ app.get('/api/user-role/:username', async (req, res) => {
           const lName = (c.lastName || '').toLowerCase();
           return fullName === username || fName === username || lName === username || email === username || offEmail === username;
         });
-        
+
         if (candidate) {
           let emsRole = (candidate.role || 'EMPLOYEE').toLowerCase();
           if (emsRole === 'owner' || emsRole === 'admin') {
@@ -1170,7 +1260,7 @@ app.get('/api/user-role/:username', async (req, res) => {
     } catch (dbErr) {
       console.error('Error fetching EMS candidate role:', dbErr);
     }
-    
+
     // Default to passenger
     res.json({ role: 'passenger', id: null });
   } catch (err) {
@@ -1186,7 +1276,7 @@ app.get('/api/dashboard/stats', async (req, res) => {
     const upcomingBookings = await Booking.countDocuments({ tenant: 'ems_transport', status: 'upcoming' });
     const completedBookings = await Booking.countDocuments({ tenant: 'ems_transport', status: 'completed' });
     const cancelledBookings = await Booking.countDocuments({ tenant: 'ems_transport', status: 'cancelled' });
-    
+
     // Sum of completed ride prices for revenue
     const completedRides = await Booking.find({ tenant: 'ems_transport', status: 'completed' });
     const totalRevenue = completedRides.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
@@ -1215,7 +1305,7 @@ app.get('/api/dashboard/stats', async (req, res) => {
     try {
       const emsNewDb = mongoose.connection.useDb('ems_new');
       const orgs = await emsNewDb.collection('organizations').find({}).toArray();
-      
+
       for (const org of orgs) {
         const tenantId = org.tenantId;
         if (!tenantId) continue;
@@ -1352,13 +1442,12 @@ app.get('/api/transport-settings', async (req, res) => {
 app.post('/api/clear-data', async (req, res) => {
   try {
     await Booking.deleteMany({ tenant: 'ems_transport' });
-    await BillingAddress.deleteMany({ tenant: 'ems_transport' });
     await PaymentMethod.deleteMany({ tenant: 'ems_transport' });
     await Vendor.deleteMany({ tenant: 'ems_transport' });
     await Vehicle.deleteMany({ tenant: 'ems_transport' });
     await Driver.deleteMany({ tenant: 'ems_transport' });
     await Notification.deleteMany({ tenant: 'ems_transport' });
-    
+
     res.json({ success: true, message: 'All data for this organization has been cleared successfully.' });
   } catch (error) {
     console.error('Failed to clear data:', error);
@@ -1394,6 +1483,300 @@ app.get('/api/transport-plan', async (req, res) => {
     res.json(plan || defaultPlan);
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch transport subscription plan' });
+  }
+});
+
+// ── CONFIGURATIONS ENDPOINTS ──────────────────────────────────────────────
+// Helper: get or initialize default config
+async function getOrCreateAppConfig() {
+  let config = await AppConfig.findOne({ tenant: 'ems_transport' });
+  if (!config) {
+    config = new AppConfig({
+      tenant: 'ems_transport',
+      fares: [
+        { vehicleType: 'Cab', baseFare: 5, perMileRate: 1.5, roleDiscounts: { employee: 0, manager: 10, superadmin: 20, driver: 0, vendor: 0 } },
+        { vehicleType: 'Executive SUV', baseFare: 12, perMileRate: 3.0, roleDiscounts: { employee: 0, manager: 5, superadmin: 15, driver: 0, vendor: 0 } },
+        { vehicleType: 'Electric Cab', baseFare: 7, perMileRate: 2.0, roleDiscounts: { employee: 5, manager: 15, superadmin: 25, driver: 0, vendor: 0 } },
+        { vehicleType: 'Shuttle Van', baseFare: 15, perMileRate: 2.5, roleDiscounts: { employee: 10, manager: 20, superadmin: 30, driver: 0, vendor: 0 } }
+      ],
+      announcements: [
+        { title: 'Welcome to calRide Transport Portal', message: 'Book, manage, and track all corporate transportation seamlessly.', priority: 'info', targetRole: 'All' },
+        { title: 'Regular Fleet Inspection Notice', message: 'All active drivers must submit quarterly vehicle safety logs.', priority: 'alert', targetRole: 'Drivers' }
+      ],
+      rules: [
+        { title: 'Advance Booking Requirement', description: 'Rides should be requested at least 30 minutes prior to departure.', category: 'Booking' },
+        { title: 'Cancellation Policy', description: 'Cancellations within 15 minutes of pickup will log a notice for the vendor.', category: 'Policies' },
+        { title: 'Driver Code of Conduct', description: 'Drivers must wear uniform/ID badge and verify passenger before pickup.', category: 'Drivers' }
+      ]
+    });
+    await config.save();
+  }
+  return config;
+}
+
+function calculateExpiration(durationValue, durationUnit, customExpiresAt) {
+  if (customExpiresAt) {
+    const d = new Date(customExpiresAt);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  if (!durationValue || durationUnit === 'permanent' || durationUnit === 'forever') return null;
+  const num = parseFloat(durationValue);
+  if (isNaN(num) || num <= 0) return null;
+  const now = new Date();
+  if (durationUnit === 'hours' || durationUnit === 'h') return new Date(now.getTime() + num * 60 * 60 * 1000);
+  if (durationUnit === 'days' || durationUnit === 'd') return new Date(now.getTime() + num * 24 * 60 * 60 * 1000);
+  if (durationUnit === 'weeks' || durationUnit === 'w') return new Date(now.getTime() + num * 7 * 24 * 60 * 60 * 1000);
+  return null;
+}
+
+// GET all configuration data
+app.get('/api/configurations', async (req, res) => {
+  try {
+    const config = await getOrCreateAppConfig();
+    // Filter out expired announcements automatically
+    const now = new Date();
+    const activeAnnouncements = (config.announcements || []).filter(a => {
+      if (!a.expiresAt) return true;
+      return new Date(a.expiresAt) > now;
+    });
+    res.json({
+      ...config.toObject(),
+      announcements: activeAnnouncements
+    });
+  } catch (err) {
+    console.error('Error fetching configurations:', err);
+    res.status(500).json({ error: 'Server error loading configurations' });
+  }
+});
+
+// PUT update fares matrix
+app.put('/api/configurations/fares', async (req, res) => {
+  try {
+    const { fares } = req.body;
+    const config = await getOrCreateAppConfig();
+    config.fares = fares;
+    await config.save();
+    res.json({ success: true, fares: config.fares });
+  } catch (err) {
+    console.error('Error updating fares:', err);
+    res.status(500).json({ error: 'Failed to update fare configurations' });
+  }
+});
+
+// POST add announcement
+app.post('/api/configurations/announcements', async (req, res) => {
+  try {
+    const { title, message, priority, targetRole, durationValue, durationUnit, customExpiresAt } = req.body;
+    const config = await getOrCreateAppConfig();
+    const expiresAt = calculateExpiration(durationValue, durationUnit, customExpiresAt);
+
+    config.announcements.unshift({
+      title,
+      message,
+      priority: priority || 'info',
+      targetRole: targetRole || 'All',
+      duration: durationValue && durationUnit ? `${durationValue} ${durationUnit}` : 'permanent',
+      expiresAt,
+      active: true,
+      createdAt: new Date()
+    });
+    await config.save();
+    const now = new Date();
+    const active = config.announcements.filter(a => !a.expiresAt || new Date(a.expiresAt) > now);
+    res.status(201).json({ success: true, announcements: active });
+  } catch (err) {
+    console.error('Error adding announcement:', err);
+    res.status(500).json({ error: 'Failed to add announcement' });
+  }
+});
+
+// DELETE announcement
+app.delete('/api/configurations/announcements/:id', async (req, res) => {
+  try {
+    const config = await getOrCreateAppConfig();
+    config.announcements = config.announcements.filter(a => String(a._id) !== String(req.params.id));
+    await config.save();
+    const now = new Date();
+    const active = config.announcements.filter(a => !a.expiresAt || new Date(a.expiresAt) > now);
+    res.json({ success: true, announcements: active });
+  } catch (err) {
+    console.error('Error deleting announcement:', err);
+    res.status(500).json({ error: 'Failed to delete announcement' });
+  }
+});
+
+// POST add rule
+app.post('/api/configurations/rules', async (req, res) => {
+  try {
+    const { title, description, category } = req.body;
+    const config = await getOrCreateAppConfig();
+    config.rules.unshift({
+      title,
+      description,
+      category: category || 'General',
+      active: true,
+      createdAt: new Date()
+    });
+    await config.save();
+    res.status(201).json({ success: true, rules: config.rules });
+  } catch (err) {
+    console.error('Error adding rule:', err);
+    res.status(500).json({ error: 'Failed to add rule' });
+  }
+});
+
+// DELETE rule
+app.delete('/api/configurations/rules/:id', async (req, res) => {
+  try {
+    const config = await getOrCreateAppConfig();
+    config.rules = config.rules.filter(r => String(r._id) !== String(req.params.id));
+    await config.save();
+    res.json({ success: true, rules: config.rules });
+  } catch (err) {
+    console.error('Error deleting rule:', err);
+    res.status(500).json({ error: 'Failed to delete rule' });
+  }
+});
+
+// ── SUPPORT & COMPLIANCE TICKETS ENDPOINTS ────────────────────────────────
+// GET tickets (all for admin/vendor, or user-specific)
+app.get('/api/support-tickets', async (req, res) => {
+  try {
+    const { submittedBy, userRole } = req.query;
+    let filter = { tenant: 'ems_transport' };
+    if (submittedBy && userRole !== 'superadmin') {
+      filter.submittedBy = submittedBy;
+    }
+    const tickets = await SupportTicket.find(filter).sort({ createdAt: -1 });
+    res.json(tickets);
+  } catch (err) {
+    console.error('Error fetching support tickets:', err);
+    res.status(500).json({ error: 'Failed to fetch support tickets' });
+  }
+});
+
+// PUT update support email config
+app.put('/api/configurations/support-email', async (req, res) => {
+  try {
+    const { supportEmail, emailNotifications } = req.body;
+    const config = await getOrCreateAppConfig();
+    if (supportEmail) config.supportEmail = supportEmail;
+    if (typeof emailNotifications === 'boolean') config.emailNotifications = emailNotifications;
+    await config.save();
+    res.json({ success: true, supportEmail: config.supportEmail, emailNotifications: config.emailNotifications });
+  } catch (err) {
+    console.error('Error updating support email config:', err);
+    res.status(500).json({ error: 'Failed to update support email settings' });
+  }
+});
+
+// POST create ticket
+app.post('/api/support-tickets', async (req, res) => {
+  try {
+    const { submittedBy, userRole, category, subject, bookingId, priority, description } = req.body;
+    const count = await SupportTicket.countDocuments({ tenant: 'ems_transport' });
+    const ticketId = `TCK-${1001 + count}`;
+
+    const newTicket = new SupportTicket({
+      tenant: 'ems_transport',
+      ticketId,
+      submittedBy: submittedBy || 'Anonymous User',
+      userRole: userRole || 'passenger',
+      category: category || 'Support Ticket',
+      subject,
+      bookingId: bookingId || '',
+      priority: priority || 'Medium',
+      description,
+      status: 'Open',
+      responses: []
+    });
+
+    await newTicket.save();
+
+    // Trigger email notification to configured Support & Compliance email
+    try {
+      const config = await getOrCreateAppConfig();
+      if (config.emailNotifications && config.supportEmail) {
+        const emailHtml = `
+          <div style="font-family: Arial, sans-serif; padding: 20px; color: #111827; max-width: 600px; border: 1px solid #e5e7eb; border-radius: 12px;">
+            <h2 style="color: #fbbf24; margin-top: 0;">🎫 New ${category} Raised</h2>
+            <p>A new ticket/report has been submitted in <strong>calRide Transport Portal</strong>.</p>
+
+            <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+              <tr><td style="padding: 8px; font-weight: bold; color: #4b5563;">Ticket ID:</td><td style="padding: 8px; font-weight: bold;">${ticketId}</td></tr>
+              <tr><td style="padding: 8px; font-weight: bold; color: #4b5563;">Category:</td><td style="padding: 8px;">${category}</td></tr>
+              <tr><td style="padding: 8px; font-weight: bold; color: #4b5563;">Priority:</td><td style="padding: 8px; font-weight: bold; color: ${priority === 'Urgent' ? '#dc2626' : '#d97706'};">${priority}</td></tr>
+              <tr><td style="padding: 8px; font-weight: bold; color: #4b5563;">Submitted By:</td><td style="padding: 8px;">${submittedBy} (${userRole})</td></tr>
+              ${bookingId ? `<tr><td style="padding: 8px; font-weight: bold; color: #4b5563;">Booking Ref:</td><td style="padding: 8px;">${bookingId}</td></tr>` : ''}
+              <tr><td style="padding: 8px; font-weight: bold; color: #4b5563;">Subject:</td><td style="padding: 8px; font-weight: bold;">${subject}</td></tr>
+            </table>
+
+            <div style="background: #f9fafb; padding: 15px; border-radius: 8px; border-left: 4px solid #fbbf24; margin-bottom: 20px;">
+              <strong style="display: block; margin-bottom: 5px; color: #374151;">Description / Report Content:</strong>
+              <p style="margin: 0; color: #1f2937; line-height: 1.5;">${description}</p>
+            </div>
+
+            <p style="font-size: 12px; color: #9ca3af; margin-bottom: 0;">This email was sent automatically to the configured support inbox for calRide.</p>
+          </div>
+        `;
+
+        await sendEmail({
+          to: config.supportEmail,
+          subject: `[${ticketId}] New ${category}: ${subject}`,
+          html: emailHtml
+        });
+      }
+    } catch (mailErr) {
+      console.error('Error dispatching support ticket email:', mailErr);
+    }
+
+    res.status(201).json({ success: true, ticket: newTicket });
+  } catch (err) {
+    console.error('Error creating support ticket:', err);
+    res.status(500).json({ error: 'Failed to create support ticket' });
+  }
+});
+
+// PUT update ticket status
+app.put('/api/support-tickets/:id/status', async (req, res) => {
+  try {
+    const { status } = req.body;
+    const ticket = await SupportTicket.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true }
+    );
+    res.json({ success: true, ticket });
+  } catch (err) {
+    console.error('Error updating ticket status:', err);
+    res.status(500).json({ error: 'Failed to update ticket status' });
+  }
+});
+
+// POST reply to ticket
+app.post('/api/support-tickets/:id/reply', async (req, res) => {
+  try {
+    const { sender, role, message } = req.body;
+    const ticket = await SupportTicket.findById(req.params.id);
+    if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+
+    ticket.responses.push({
+      sender,
+      role: role || 'user',
+      message,
+      createdAt: new Date()
+    });
+
+    // Automatically update status to 'In Progress' if open
+    if (ticket.status === 'Open') {
+      ticket.status = 'In Progress';
+    }
+
+    await ticket.save();
+    res.json({ success: true, ticket });
+  } catch (err) {
+    console.error('Error adding ticket reply:', err);
+    res.status(500).json({ error: 'Failed to add reply' });
   }
 });
 

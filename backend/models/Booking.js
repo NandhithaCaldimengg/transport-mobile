@@ -58,6 +58,23 @@ const bookingSchema = new mongoose.Schema({
     ref: 'Driver',
     default: null
   },
+  driverAcceptance: {
+    type: String,
+    enum: ['pending', 'accepted', 'rejected'],
+    default: 'pending'
+  },
+  driverRejectionReason: {
+    type: String,
+    default: ''
+  },
+  boardingPoint: {
+    type: String,
+    default: ''
+  },
+  droppingPoint: {
+    type: String,
+    default: ''
+  },
   date: {
     type: Date,
     required: true,

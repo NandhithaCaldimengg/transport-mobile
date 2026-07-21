@@ -19,7 +19,7 @@
  *                (useful for Settings which lives in the dropdown)
  */
 
-import { Calendar, Car, CreditCard, User, MapPin, Briefcase, Settings as SettingsIcon, LayoutDashboard, Eye, Trash2 } from 'lucide-react';
+import { Calendar, Car, CreditCard, User, MapPin, Briefcase, Settings as SettingsIcon, LayoutDashboard, Eye, Trash2, Sliders, HelpCircle, Mail } from 'lucide-react';
 
 import React from 'react';
 
@@ -27,12 +27,13 @@ import React from 'react';
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
 const Bookings = React.lazy(() => import('./pages/Bookings'));
 const Vehicles = React.lazy(() => import('./pages/Vehicles'));
-const Billing  = React.lazy(() => import('./pages/Billing'));
 const Profile  = React.lazy(() => import('./pages/Profile'));
 const OneMile  = React.lazy(() => import('./pages/OneMile'));
 const Vendors  = React.lazy(() => import('./pages/Vendors'));
 const Settings = React.lazy(() => import('./pages/Settings'));
 const TransportPersonnel = React.lazy(() => import('./pages/TransportPersonnel'));
+const Configurations = React.lazy(() => import('./pages/Configurations'));
+const SupportTickets = React.lazy(() => import('./pages/SupportTickets'));
 
 // ─────────────────────────────────────────────────────────────────────
 // ADD NEW MODULES HERE ↓
@@ -60,14 +61,6 @@ export const MODULE_REGISTRY = [
     path:      '/vehicles',
     icon:      Car,
     component: Vehicles,
-    inNav:     true,
-  },
-  {
-    key:       'billing',
-    label:     'Billing',
-    path:      '/billing',
-    icon:      CreditCard,
-    component: Billing,
     inNav:     true,
   },
   {
@@ -111,10 +104,26 @@ export const MODULE_REGISTRY = [
     inNav:     true,
   },
   {
-    key:       'pref_subscriptions',
-    label:     'Settings: Subscriptions',
-    path:      '/settings/subscriptions',
-    icon:      CreditCard,
+    key:       'configurations',
+    label:     'Configurations',
+    path:      '/configurations',
+    icon:      Sliders,
+    component: Configurations,
+    inNav:     true,
+  },
+  {
+    key:       'supportTickets',
+    label:     'Raise Ticket & Support',
+    path:      '/support-tickets',
+    icon:      HelpCircle,
+    component: SupportTickets,
+    inNav:     false,
+  },
+  {
+    key:       'pref_supportEmail',
+    label:     'Settings: Support & Ticket Mail',
+    path:      '/settings/support-email',
+    icon:      Mail,
     component: null,
     inNav:     false,
   },

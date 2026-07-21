@@ -15,7 +15,9 @@ const Bookings = () => {
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [notification, setNotification] = useState(null); // inline toast
-  const [selectedTrackingRide, setSelectedTrackingRide] = useState(null);
+  const [editingPointsRide, setEditingPointsRide] = useState(null);
+  const [editBoarding, setEditBoarding] = useState('');
+  const [editDropping, setEditDropping] = useState('');
 
   const [userRole, setUserRole] = useState(() => sessionStorage.getItem('calRideUserRole') || 'passenger');
   const [currentId, setCurrentId] = useState(() => sessionStorage.getItem('calRideVendorId') || '');
@@ -131,6 +133,27 @@ const Bookings = () => {
 
   const handleDriverPickup  = (id) => patchBooking(id, { status: 'pickedup' },  '✅ Ride started — passenger picked up!');
   const handleDriverComplete= (id) => patchBooking(id, { status: 'completed' }, '🏁 Ride completed. Vendor notified!');
+
+  const handleSavePoints = async () => {
+    if (!editingPointsRide) return;
+    try {
+      const res = await fetch(`${API}/bookings/${editingPointsRide._id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          boardingPoint: editBoarding,
+          droppingPoint: editDropping
+        })
+      });
+      if (res.ok) {
+        setNotification({ type: 'success', msg: 'Boarding & Drop-off points updated & email sent!' });
+        setEditingPointsRide(null);
+        fetchRides();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   // ── tab data ─────────────────────────────────────────────────────
   const TABS = (userRole === 'driver' || userRole === 'vendor')
@@ -288,6 +311,21 @@ const Bookings = () => {
                       )}
                     </div>
 
+                    {(ride.boardingPoint || ride.droppingPoint) && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginTop: '0.5rem', fontSize: '0.82rem' }}>
+                        {ride.boardingPoint && (
+                          <span style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '0.2rem 0.6rem', borderRadius: '6px', fontWeight: '700' }}>
+                            📍 Boarding: {ride.boardingPoint}
+                          </span>
+                        )}
+                        {ride.droppingPoint && (
+                          <span style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '0.2rem 0.6rem', borderRadius: '6px', fontWeight: '700' }}>
+                            🏁 Drop-off: {ride.droppingPoint}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     {/* ─── PASSENGER view: vendor info + driver info once assigned ─── */}
                     {userRole === 'passenger' && (
                       <div style={{ marginTop: '1rem', borderTop: '1px dashed #e5e7eb', paddingTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '1.5rem' }}>
@@ -312,12 +350,18 @@ const Bookings = () => {
                         {ride.assignedDriver && (
                           <div style={{
                             display: 'flex', alignItems: 'center', gap: '0.5rem',
-                            background: '#f0fdf4', border: '1px solid #86efac',
-                            padding: '0.4rem 0.85rem', borderRadius: '10px', fontSize: '0.82rem', color: '#16a34a', fontWeight: '600',
+                            background: ride.driverAcceptance === 'rejected' ? '#fef2f2' : ride.driverAcceptance === 'accepted' ? '#f0fdf4' : '#fffbe6',
+                            border: `1px solid ${ride.driverAcceptance === 'rejected' ? '#fecaca' : ride.driverAcceptance === 'accepted' ? '#86efac' : '#ffe58f'}`,
+                            padding: '0.4rem 0.85rem', borderRadius: '10px', fontSize: '0.82rem',
+                            color: ride.driverAcceptance === 'rejected' ? '#dc2626' : ride.driverAcceptance === 'accepted' ? '#16a34a' : '#d48806',
+                            fontWeight: '600',
                           }}>
                             <Truck size={14} />
-                            Your ride partner: <strong>{ride.assignedDriver?.name || '—'}</strong>
+                            <span>Assigned Driver: <strong>{ride.assignedDriver?.name || '—'}</strong></span>
                             {ride.assignedDriver?.phone && <span style={{ fontWeight: '400', color: '#6b7280' }}>· {ride.assignedDriver.phone}</span>}
+                            <span style={{ fontSize: '0.7rem', padding: '0.1rem 0.4rem', borderRadius: '4px', background: 'white', border: '1px solid currentColor', textTransform: 'capitalize' }}>
+                              {ride.driverAcceptance || 'pending'}
+                            </span>
                           </div>
                         )}
                       </div>
@@ -330,17 +374,35 @@ const Bookings = () => {
                           <Truck size={14} color="#9ca3af" />
                           <span>Assign Driver:</span>
                           {ride.status === 'upcoming' || ride.status === 'pickedup' ? (
-                            <select
-                              value={ride.assignedDriver?._id || ride.assignedDriver || ''}
-                              onChange={(e) => handleAssignDriver(ride._id, e.target.value)}
-                              style={{ padding: '0.3rem 0.65rem', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '0.82rem', outline: 'none' }}>
-                              <option value="">Unassigned</option>
-                              {drivers.map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
-                            </select>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                              <select
+                                value={ride.assignedDriver?._id || ride.assignedDriver || ''}
+                                onChange={(e) => handleAssignDriver(ride._id, e.target.value)}
+                                style={{ padding: '0.3rem 0.65rem', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '0.82rem', outline: 'none' }}>
+                                <option value="">Select Driver</option>
+                                {drivers.map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
+                              </select>
+                              {ride.assignedDriver && (
+                                <span style={{
+                                  fontSize: '0.72rem', fontWeight: '700', padding: '0.15rem 0.5rem', borderRadius: '4px',
+                                  background: ride.driverAcceptance === 'accepted' ? '#ecfdf5' : '#fef3c7',
+                                  color: ride.driverAcceptance === 'accepted' ? '#059669' : '#d97706',
+                                  textTransform: 'capitalize'
+                                }}>
+                                  {ride.driverAcceptance || 'pending'}
+                                </span>
+                              )}
+                            </div>
                           ) : (
                             <strong style={{ color: '#111827' }}>{ride.assignedDriver?.name || '—'}</strong>
                           )}
                         </div>
+
+                        {ride.driverRejectionReason && (
+                          <div style={{ fontSize: '0.78rem', color: '#dc2626', background: '#fef2f2', padding: '0.2rem 0.6rem', borderRadius: '6px', border: '1px solid #fee2e2' }}>
+                            ⚠️ Rejected Reason: <strong>{ride.driverRejectionReason}</strong>
+                          </div>
+                        )}
 
                         <div style={{ fontSize: '0.82rem', color: '#6b7280' }}>
                           Payment: <strong>{ride.paymentMethod}</strong>
@@ -364,6 +426,9 @@ const Bookings = () => {
                     {/* DRIVER / VENDOR actions */}
                     {(userRole === 'driver' || userRole === 'vendor') && ride.status === 'upcoming' && (
                       <>
+                        <button onClick={() => { setEditingPointsRide(ride); setEditBoarding(ride.boardingPoint || ''); setEditDropping(ride.droppingPoint || ''); }} style={btnStyle('#d97706', '#fffbe6', '#ffe58f')}>
+                          📍 Set Points
+                        </button>
                         <button onClick={() => handleDriverPickup(ride._id)} style={btnStyle('#2563eb')}>
                           <Truck size={14} /> Picked Up
                         </button>
@@ -375,17 +440,6 @@ const Bookings = () => {
                     {(userRole === 'driver' || userRole === 'vendor') && ride.status === 'pickedup' && (
                       <button onClick={() => handleDriverComplete(ride._id)} style={btnStyle('#10b981')}>
                         <CheckCircle size={14} /> Drop Off
-                      </button>
-                    )}
-
-                    {/* PASSENGER Track Ride */}
-                    {(userRole === 'passenger' || userRole === 'superadmin') && 
-                     (ride.status === 'upcoming' || ride.status === 'pickedup') && (
-                      <button 
-                        onClick={() => setSelectedTrackingRide(ride)} 
-                        style={btnStyle('#10b981', '#f0fdf4', '#86efac')}
-                      >
-                        Track Ride
                       </button>
                     )}
 
@@ -402,153 +456,87 @@ const Bookings = () => {
           )}
         </div>
       )}
+      {/* Driver Set/Edit Points Modal */}
+      {editingPointsRide && (
+        <div style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 9999,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem'
+        }}>
+          <div style={{
+            background: 'white', borderRadius: '16px', padding: '1.75rem',
+            maxWidth: '440px', width: '100%', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)'
+          }}>
+            <h3 style={{ margin: '0 0 0.4rem 0', fontSize: '1.15rem', color: '#111827', fontWeight: '800' }}>
+              Set Pickup & Drop-off Points
+            </h3>
+            <p style={{ fontSize: '0.82rem', color: '#6b7280', margin: '0 0 1.25rem 0' }}>
+              Specify exact boarding and drop-off points for Booking Ref: <strong>{editingPointsRide.bookingId}</strong>
+            </p>
 
-      {/* Live Tracking Modal */}
-      {selectedTrackingRide && (
-        <LiveTrackingModal 
-          ride={selectedTrackingRide} 
-          onClose={() => setSelectedTrackingRide(null)} 
-        />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: '#374151', marginBottom: '0.3rem' }}>
+                  Boarding Point (Exact Pickup Spot)
+                </label>
+                <input
+                  type="text"
+                  value={editBoarding}
+                  onChange={(e) => setEditBoarding(e.target.value)}
+                  placeholder="e.g. Gate 2, Pickup Bay A, Main Lobby"
+                  style={{
+                    width: '100%', borderRadius: '8px', border: '1px solid #d1d5db',
+                    padding: '0.65rem 0.75rem', fontSize: '0.85rem', outline: 'none'
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: '#374151', marginBottom: '0.3rem' }}>
+                  Dropping Point (Exact Drop Spot)
+                </label>
+                <input
+                  type="text"
+                  value={editDropping}
+                  onChange={(e) => setEditDropping(e.target.value)}
+                  placeholder="e.g. Terminal 1, Building B Entrance"
+                  style={{
+                    width: '100%', borderRadius: '8px', border: '1px solid #d1d5db',
+                    padding: '0.65rem 0.75rem', fontSize: '0.85rem', outline: 'none'
+                  }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <button
+                onClick={() => setEditingPointsRide(null)}
+                style={{
+                  background: '#f3f4f6', color: '#4b5563', border: 'none',
+                  padding: '0.55rem 1rem', borderRadius: '8px', fontWeight: '700',
+                  fontSize: '0.82rem', cursor: 'pointer'
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSavePoints}
+                style={{
+                  background: '#10b981', color: 'white', border: 'none',
+                  padding: '0.55rem 1.25rem', borderRadius: '8px', fontWeight: '700',
+                  fontSize: '0.82rem', cursor: 'pointer'
+                }}
+              >
+                Save & Email Passenger
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
 };
 
-// ── Live Tracking Modal Component ──────────────────────────────────
-const LiveTrackingModal = ({ ride, onClose }) => {
-  const [gpsData, setGpsData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
-  useEffect(() => {
-    let active = true;
-    const fetchLocation = async () => {
-      try {
-        const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/bookings/${ride._id}/track`);
-        if (!res.ok) throw new Error('API failed');
-        const data = await res.json();
-        if (active) {
-          setGpsData(data);
-          setError(null);
-        }
-      } catch (err) {
-        if (active) {
-          setError('Waiting for GPS signal...');
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    fetchLocation();
-    const interval = setInterval(fetchLocation, 3000);
-
-    return () => {
-      active = false;
-      clearInterval(interval);
-    };
-  }, [ride]);
-
-  return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-      <div style={{ background: 'white', borderRadius: '20px', width: '100%', maxWidth: '480px', padding: '2rem', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', position: 'relative', border: '1px solid #e5e7eb' }}>
-        <button onClick={onClose} style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: '#f3f4f6', border: 'none', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.2s' }} onMouseOver={e=>e.currentTarget.style.background='#e5e7eb'} onMouseOut={e=>e.currentTarget.style.background='#f3f4f6'}>
-          <XCircle size={18} color="#4b5563" />
-        </button>
-
-        <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.3rem', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          Live Ride Tracking
-        </h3>
-        <p style={{ fontSize: '0.82rem', color: '#6b7280', margin: '0 0 1.5rem 0' }}>
-          Booking Ref: <strong style={{ color: '#111827', fontFamily: 'monospace' }}>{ride.bookingId}</strong>
-        </p>
-
-        {loading && !gpsData ? (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '3rem 0', gap: '1rem', color: '#9ca3af' }}>
-            <Loader2 size={32} style={{ animation: 'spin 1s linear infinite' }} />
-            <span>Establishing secure GPS link...</span>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            {/* Connection quality / GPS provider badge */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem 1rem', background: '#f9fafb', borderRadius: '12px', border: '1px solid #f3f4f6' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ width: '8px', height: '8px', background: error ? '#ef4444' : '#10b981', borderRadius: '50%', display: 'inline-block' }} />
-                <span style={{ fontSize: '0.85rem', fontWeight: '700', color: '#374151' }}>
-                  {error ? 'Reconnecting' : 'Signal Connected'}
-                </span>
-              </div>
-              <span style={{ fontSize: '0.75rem', fontWeight: '800', textTransform: 'uppercase', color: '#6b7280' }}>
-                Via {gpsData?.provider || 'GPS'}
-              </span>
-            </div>
-
-            {/* Map / Coordinates Card */}
-            <div style={{ background: '#000000', color: '#fbbf24', borderRadius: '16px', padding: '1.5rem', fontFamily: 'monospace', display: 'flex', flexDirection: 'column', gap: '0.75rem', boxShadow: 'inset 0 4px 10px rgba(0,0,0,0.5)', position: 'relative', overflow: 'hidden' }}>
-              {/* Soft background grid lines */}
-              <div style={{ position: 'absolute', inset: 0, opacity: 0.05, backgroundImage: 'linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)', backgroundSize: '20px 20px' }} />
-              
-              <div style={{ zIndex: 1 }}>
-                <div style={{ color: '#86efac', fontWeight: 'bold', fontSize: '0.78rem', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '1px' }}>System Telemetry</div>
-                <div>VEHICLE: {gpsData?.vehicleName || ride.vehicleType || 'Cab'}</div>
-                <div>PLATE:   {gpsData?.plateNumber || '—'}</div>
-                <div style={{ marginTop: '0.5rem' }}>LATITUDE:  {gpsData?.latitude?.toFixed(6) || 'Calculating...'}</div>
-                <div>LONGITUDE: {gpsData?.longitude?.toFixed(6) || 'Calculating...'}</div>
-                <div style={{ color: '#9ca3af', fontSize: '0.72rem', marginTop: '0.75rem' }}>UPDATED:   {gpsData?.timestamp ? new Date(gpsData.timestamp).toLocaleTimeString() : '—'}</div>
-              </div>
-            </div>
-
-            {/* Travel route progress track */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', padding: '0.5rem 0' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: '#9ca3af', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                <span>Route Progress</span>
-                <span style={{ color: '#2563eb' }}>{ride.status === 'pickedup' ? 'En Route' : 'Assigned'}</span>
-              </div>
-              
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', position: 'relative', padding: '0 0.5rem' }}>
-                {/* Visual line */}
-                <div style={{ position: 'absolute', left: '1.5rem', right: '1.5rem', top: '50%', height: '4px', background: '#e5e7eb', zIndex: 0, borderRadius: '2px' }} />
-                {/* Active progress color overlay */}
-                <div style={{ position: 'absolute', left: '1.5rem', width: ride.status === 'pickedup' ? '50%' : '15%', top: '50%', height: '4px', background: '#fbbf24', zIndex: 1, borderRadius: '2px', transition: 'width 0.5s ease' }} />
-                
-                {/* Departure point */}
-                <div style={{ width: '20px', height: '20px', background: '#fbbf24', borderRadius: '50%', border: '4px solid white', boxShadow: '0 2px 5px rgba(0,0,0,0.15)', zIndex: 2 }} title="Pickup" />
-                
-                {/* Car Icon (Updating Live position) */}
-                <div style={{ flex: 1, display: 'flex', justifyContent: ride.status === 'pickedup' ? 'center' : 'flex-start', paddingLeft: ride.status === 'pickedup' ? '0' : '20px', zIndex: 2, transition: 'all 0.5s ease' }}>
-                  <div style={{ background: '#111827', color: 'white', padding: '0.35rem 0.55rem', borderRadius: '30px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.25rem', boxShadow: '0 4px 10px rgba(0,0,0,0.2)', animation: 'bounceCar 1s infinite alternate' }}>
-                    🚗
-                  </div>
-                </div>
-
-                {/* Destination point */}
-                <div style={{ width: '20px', height: '20px', background: '#10b981', borderRadius: '50%', border: '4px solid white', boxShadow: '0 2px 5px rgba(0,0,0,0.15)', zIndex: 2 }} title="Destination" />
-              </div>
-
-              {/* Address label columns */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', marginTop: '0.25rem' }}>
-                <div style={{ width: '45%', textAlign: 'left' }}>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#111827' }}>Pickup</div>
-                  <div style={{ fontSize: '0.75rem', color: '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ride.pickup}</div>
-                </div>
-                <div style={{ width: '45%', textAlign: 'right' }}>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#111827' }}>Drop-off</div>
-                  <div style={{ fontSize: '0.75rem', color: '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ride.destination}</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-      <style>{`
-        @keyframes bounceCar {
-          from { transform: translateY(0); }
-          to { transform: translateY(-3px); }
-        }
-      `}</style>
-    </div>
-  );
-};
 
 // ── button helper ─────────────────────────────────────────────────
 const btnStyle = (color, bg = null, border = null) => ({

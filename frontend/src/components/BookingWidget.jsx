@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Search, Calendar, Clock, MapPin, Minus, Plus, ChevronLeft, CheckCircle2, CheckCircle, Users, Briefcase } from 'lucide-react';
 import PlaceAutocomplete from './PlaceAutocomplete';
 
-const vehicles = [
+const defaultVehicles = [
   { id: 'cab', name: 'Standard Cab', price: 45, icon: '🚗', description: 'Affordable everyday rides', seats: 4, luggage: 2 },
   { id: 'van', name: 'Premium Van', price: 75, icon: '🚐', description: 'Perfect for groups and luggage', seats: 7, luggage: 5 },
   { id: 'luxury', name: 'Luxury SUV', price: 120, icon: '🚙', description: 'Arrive in style and comfort', seats: 4, luggage: 3 }
@@ -19,6 +19,7 @@ const BookingWidget = ({ onClose }) => {
   const [time, setTime] = useState('');
   const [passengers, setPassengers] = useState(2);
   const [selectedVehicle, setSelectedVehicle] = useState(null);
+  const [vehicleList, setVehicleList] = useState(defaultVehicles);
   const [paymentMethod, setPaymentMethod] = useState('Cash to Driver');
   const [isLoading, setIsLoading] = useState(false);
   const [userLocation, setUserLocation] = useState('');
@@ -33,6 +34,15 @@ const BookingWidget = ({ onClose }) => {
   const [transportSettings, setTransportSettings] = useState(null);
 
   useEffect(() => {
+    fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/vehicles`)
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data) && data.length > 0) {
+          setVehicleList(data);
+        }
+      })
+      .catch(err => console.error('Failed to fetch vehicles', err));
+
     fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/transport-settings`)
       .then(res => res.json())
       .then(data => setTransportSettings(data))
@@ -95,16 +105,6 @@ const BookingWidget = ({ onClose }) => {
   useEffect(() => {
     const fetchLocation = async () => {
       try {
-        const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/billing-addresses`);
-        if (response.ok) {
-          const addresses = await response.json();
-          if (addresses && addresses.length > 0) {
-            const addr = addresses.find(a => a.isDefault) || addresses[0];
-            const formatted = [addr.addressLine1, addr.city, addr.country].filter(Boolean).join(', ');
-            setUserLocation(formatted);
-          }
-        }
-        
         const pmResponse = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/payment-methods`);
         if (pmResponse.ok) {
           const methods = await pmResponse.json();
@@ -340,7 +340,7 @@ const BookingWidget = ({ onClose }) => {
               />
               <div>
                 <div style={{ fontWeight: 'bold' }}>Pay Online Now</div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Add a payment method in Billing first</div>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Secure instant online payment</div>
               </div>
             </label>
           )}
@@ -361,95 +361,125 @@ const BookingWidget = ({ onClose }) => {
 
   if (step === 2.5) {
     const seatCount = selectedVehicle?.seats || 4;
-    const seatsArray = Array.from({ length: seatCount }, (_, i) => `Seat ${i + 1}`);
+    const defaultPositionNames = [
+      'Front Right (Passenger)',
+      'Back Left (Window)',
+      'Back Center (Middle)',
+      'Back Right (Window)',
+      'Rear Row Left',
+      'Rear Row Center',
+      'Rear Row Right'
+    ];
+
+    const hasCustomLayout = Array.isArray(selectedVehicle?.customSeats) && selectedVehicle.customSeats.length > 0;
+    const customSeatList = hasCustomLayout
+      ? selectedVehicle.customSeats
+      : defaultPositionNames.slice(0, seatCount).map((lbl, idx) => ({
+          id: String(idx),
+          label: lbl,
+          row: idx === 0 ? 'Front Row' : 'Back Row',
+          position: idx === 0 ? 'Right' : idx === 1 ? 'Left' : idx === 2 ? 'Center' : 'Right'
+        }));
+
+    const rows = Array.from(new Set(customSeatList.map(s => s.row)));
 
     return (
       <div className="booking-widget">
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1.5rem', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem', gap: '0.5rem' }}>
           <button onClick={() => setStep(2)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
             <ChevronLeft size={24} />
           </button>
           <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Select Seat for {selectedVehicle?.name}</h3>
         </div>
 
-        <div style={{ marginBottom: '1.5rem', padding: '1rem', background: 'var(--bg-light)', borderRadius: '8px', fontSize: '0.9rem' }}>
-          <span style={{ color: 'var(--text-muted)' }}>Vehicle Capacity:</span> <strong>{seatCount} Seats</strong>
+        {/* Visual Legend Bar */}
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '1.25rem', marginBottom: '0.85rem', fontSize: '0.78rem', fontWeight: '700' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#374151' }}>
+            <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#9ca3af', border: '1px solid #6b7280', display: 'inline-block' }} /> Available
+          </span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#111827' }}>
+            <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#111827', border: '1px solid #000000', display: 'inline-block' }} /> Selected
+          </span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#dc2626' }}>
+            <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#fee2e2', border: '1px solid #fca5a5', display: 'inline-block' }} /> Booked
+          </span>
+        </div>
+
+
+
+        {/* Column Headers */}
+        <div style={{ display: 'grid', gridTemplateColumns: '70px repeat(3, minmax(75px, 100px))', gap: '0.75rem', marginBottom: '0.5rem', fontSize: '0.7rem', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>
+          <div>Row</div>
+          <div>Left</div>
+          <div>Center</div>
+          <div>Right</div>
         </div>
 
         {loadingSeats ? (
           <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>Loading seats...</div>
         ) : (
-          <div style={{ marginBottom: '2rem' }}>
-            <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
-              Choose an available seat. Red seats are already booked.
-            </p>
-
+          <div style={{ marginBottom: '1.5rem' }}>
             <div style={{
-              display: 'grid',
-              gridTemplateColumns: seatCount <= 4 ? 'repeat(2, 1fr)' : 'repeat(3, 1fr)',
-              gap: '1rem',
-              maxHeight: '260px',
+              background: '#ffffff',
+              border: '1px solid #e2e8f0',
+              borderRadius: '12px',
+              padding: '0.85rem',
+              maxHeight: '290px',
               overflowY: 'auto',
-              padding: '0.5rem'
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.75rem'
             }}>
-              {seatsArray.map(seat => {
-                const isBooked = bookedSeats.includes(seat);
-                const isSelected = selectedSeat === seat;
-
-                let bg = 'white';
-                let border = '1px solid var(--border-color)';
-                let color = 'var(--text-dark)';
-                let cursor = 'pointer';
-
-                if (isBooked) {
-                  bg = '#fee2e2';
-                  border = '1px solid #fecaca';
-                  color = '#dc2626';
-                  cursor = 'not-allowed';
-                } else if (isSelected) {
-                  bg = '#fbbf24';
-                  border = '1px solid #fbbf24';
-                  color = '#000000';
-                }
-
+              {rows.map((r, rIdx) => {
+                const rowSeats = customSeatList.filter(s => s.row === r);
+                const isFirstRow = rIdx === 0;
                 return (
-                  <button
-                    key={seat}
-                    disabled={isBooked}
-                    onClick={() => setSelectedSeat(seat)}
-                    style={{
-                      background: bg,
-                      border: border,
-                      color: color,
-                      padding: '1rem 0.5rem',
-                      borderRadius: '12px',
-                      cursor: cursor,
-                      fontWeight: 'bold',
-                      fontSize: '0.9rem',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: '0.25rem',
-                      transition: 'all 0.15s ease',
-                      boxShadow: isSelected ? '0 4px 10px rgba(251, 191, 38, 0.25)' : 'none'
-                    }}
-                    onMouseOver={(e) => {
-                      if (!isBooked && !isSelected) {
-                        e.currentTarget.style.borderColor = '#fbbf24';
-                        e.currentTarget.style.background = '#fffbeb';
-                      }
-                    }}
-                    onMouseOut={(e) => {
-                      if (!isBooked && !isSelected) {
-                        e.currentTarget.style.borderColor = 'var(--border-color)';
-                        e.currentTarget.style.background = 'white';
-                      }
-                    }}
-                  >
-                    <span style={{ fontSize: '1.25rem' }}>💺</span>
-                    <span>{seat}</span>
-                    {isBooked && <span style={{ fontSize: '0.65rem', fontWeight: '700', textTransform: 'uppercase' }}>Booked</span>}
-                  </button>
+                  <div key={r} style={{ display: 'grid', gridTemplateColumns: '70px repeat(3, minmax(75px, 100px))', gap: '0.75rem', alignItems: 'center' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#64748b' }}>{r}</div>
+                    {['Left', 'Center', 'Right'].map((pos) => {
+                      const posSeats = rowSeats.filter(s => s.position === pos);
+                      const isDriverPos = isFirstRow && pos === 'Right';
+                      return (
+                        <div key={pos} style={{ minHeight: '38px', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
+                          {isDriverPos && (
+                            <div title="Driver Seat (Reserved)" style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '0.35rem 0.65rem', display: 'inline-flex', alignItems: 'center' }}>
+                              <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155' }}>Driver</span>
+                            </div>
+                          )}
+                          {posSeats.map((s) => {
+                            const seatLabel = s.label;
+                            const isBooked = bookedSeats.includes(seatLabel);
+                            const isSelected = selectedSeat === seatLabel;
+
+                            return (
+                              <button
+                                key={s.id || seatLabel}
+                                disabled={isBooked}
+                                onClick={() => setSelectedSeat(seatLabel)}
+                                title={`Seat Number: ${seatLabel}`}
+                                style={{
+                                  background: isSelected ? '#111827' : isBooked ? '#fef2f2' : '#ffffff',
+                                  border: `1.5px solid ${isSelected ? '#111827' : isBooked ? '#fca5a5' : '#d1d5db'}`,
+                                  color: isSelected ? '#ffffff' : isBooked ? '#dc2626' : '#374151',
+                                  padding: '0.4rem 0.65rem',
+                                  borderRadius: '8px',
+                                  cursor: isBooked ? 'not-allowed' : 'pointer',
+                                  fontWeight: '700',
+                                  fontSize: '0.78rem',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  boxShadow: isSelected ? '0 2px 6px rgba(0,0,0,0.2)' : 'none',
+                                  transition: 'all 0.15s'
+                                }}
+                              >
+                                <span>{seatLabel}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+                  </div>
                 );
               })}
             </div>
@@ -494,7 +524,7 @@ const BookingWidget = ({ onClose }) => {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {vehicles.map(v => (
+          {vehicleList.map(v => (
             <div key={v.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', border: '1px solid var(--border-color)', borderRadius: '12px', background: 'white' }}>
               <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
                 <span style={{ fontSize: '2rem' }}>{v.icon}</span>
@@ -670,8 +700,8 @@ const BookingWidget = ({ onClose }) => {
           </div>
         </div>
         
-        <button className="btn-see-prices" onClick={handleSeePrices} style={{ fontSize: '1.1rem', padding: '1.1rem' }}>
-          Book now
+        <button className="btn-see-prices" onClick={handleSeePrices} style={{ fontSize: '1.1rem', padding: '1.1rem', whiteSpace: 'nowrap' }}>
+          Book a Ride Now
         </button>
         
         <div className="trustpilot">

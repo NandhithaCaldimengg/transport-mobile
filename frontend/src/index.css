@@ -83,6 +83,7 @@ ul {
   font-size: 1.4rem;
   font-weight: bold;
   flex-shrink: 0;
+  margin-right: 2.5rem;
 }
 
 .header-nav {
@@ -91,6 +92,7 @@ ul {
   gap: 0.25rem;
   flex: 1;
   justify-content: center;
+  margin-right: 2.5rem;
 }
 
 .header-right {
@@ -1094,7 +1096,15 @@ body.dark-mode button[style*="background: white"] {
   .header-right {
     width: auto !important;
     margin-top: 0 !important;
-    gap: 0.75rem !important;
+    gap: 0.5rem !important;
+  }
+  .profile-name-text,
+  .profile-role-badge {
+    display: none !important;
+  }
+  .support-header-btn {
+    margin-left: 0 !important;
+    padding: 4px 8px !important;
   }
 
   /* Landing Page Header */
@@ -1143,14 +1153,16 @@ body.dark-mode button[style*="background: white"] {
     width: 100% !important;
   }
 
-  /* App.jsx Hero Banner Overlay Fixes */
-  div[style*="min-height: '220px'"] {
+  /* App.jsx Hero Banner Mobile Cleanup */
+  .hero-banner-card {
+    display: block !important;
     min-height: auto !important;
-    padding: 1.75rem 1.5rem !important;
+    padding: 1.5rem 1.25rem !important;
     background: var(--card-bg) !important;
+    margin-bottom: 1.25rem !important;
   }
   img[src="/white_taxi.jpg"] {
-    display: none !important; /* Hide overlay taxi image so text is readable */
+    display: none !important; /* Hide overlay image on small screens to prevent collapse */
   }
 
   /* Take it Easy Promo Banner on Bookings Page */

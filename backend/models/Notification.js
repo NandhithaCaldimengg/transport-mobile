@@ -18,6 +18,20 @@ const notificationSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  bookingId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Booking',
+    default: null
+  },
+  type: {
+    type: String,
+    default: 'general' // 'driver_assignment_request', 'driver_response', 'general'
+  },
+  actionStatus: {
+    type: String,
+    enum: ['pending', 'accepted', 'rejected'],
+    default: 'pending'
+  },
   isRead: {
     type: Boolean,
     default: false
