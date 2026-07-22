@@ -1228,5 +1228,105 @@ body.dark-mode button[style*="background: white"] {
   }
 }
 
+/* Status Badge & Pill Styles */
+.status-pill {
+  padding: 0.2rem 0.6rem;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* Upcoming / Medium / In Progress (Blue) */
+.status-pill.status-upcoming, 
+.status-pill.status-medium, 
+.status-pill.status-in-progress,
+.status-pill.status-blue {
+  background-color: #eff6ff !important;
+  color: #3b82f6 !important;
+}
+body.dark-mode .status-pill.status-upcoming,
+body.dark-mode .status-pill.status-medium,
+body.dark-mode .status-pill.status-in-progress,
+body.dark-mode .status-pill.status-blue {
+  background-color: rgba(59, 130, 246, 0.15) !important;
+  color: #60a5fa !important;
+}
+
+/* Picked Up (Purple/Magenta) */
+.status-pill.status-pickedup, 
+.status-pill.status-purple {
+  background-color: #fdf4ff !important;
+  color: #d946ef !important;
+}
+body.dark-mode .status-pill.status-pickedup,
+body.dark-mode .status-pill.status-purple {
+  background-color: rgba(217, 70, 239, 0.15) !important;
+  color: #e879f9 !important;
+}
+
+/* Completed / Resolved / Success (Green) */
+.status-pill.status-completed, 
+.status-pill.status-resolved, 
+.status-pill.status-green {
+  background-color: #ecfdf5 !important;
+  color: #10b981 !important;
+}
+body.dark-mode .status-pill.status-completed,
+body.dark-mode .status-pill.status-resolved,
+body.dark-mode .status-pill.status-green {
+  background-color: rgba(16, 185, 129, 0.15) !important;
+  color: #34d399 !important;
+}
+
+/* Cancelled / Urgent (Red) */
+.status-pill.status-cancelled, 
+.status-pill.status-urgent, 
+.status-pill.status-red {
+  background-color: #fef2f2 !important;
+  color: #ef4444 !important;
+}
+body.dark-mode .status-pill.status-cancelled,
+body.dark-mode .status-pill.status-urgent,
+body.dark-mode .status-pill.status-red {
+  background-color: rgba(239, 68, 68, 0.15) !important;
+  color: #f87171 !important;
+}
+
+/* Closed / Low / Filtered (Grey) */
+.status-pill.status-closed, 
+.status-pill.status-low, 
+.status-pill.status-grey,
+.status-pill.status-filtered {
+  background-color: #f3f4f6 !important;
+  color: #6b7280 !important;
+}
+body.dark-mode .status-pill.status-closed,
+body.dark-mode .status-pill.status-low,
+body.dark-mode .status-pill.status-grey,
+body.dark-mode .status-pill.status-filtered {
+  background-color: rgba(160, 174, 192, 0.15) !important;
+  color: #cbd5e1 !important;
+}
+
+/* Open / High / Attention (Yellow) */
+.status-pill.status-open, 
+.status-pill.status-high, 
+.status-pill.status-yellow {
+  background-color: #fffbe6 !important;
+  color: #d97706 !important;
+}
+body.dark-mode .status-pill.status-open,
+body.dark-mode .status-pill.status-high,
+body.dark-mode .status-pill.status-yellow {
+  background-color: rgba(217, 119, 6, 0.15) !important;
+  color: #fbbf24 !important;
+}
+
+
+
 
 

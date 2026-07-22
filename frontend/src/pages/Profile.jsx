@@ -19,6 +19,11 @@ const Profile = () => {
           setUserEmail(data.email || '');
           setUserPhone(data.phone || '');
           setUserLocation(data.location || '');
+          if (data.photo) {
+            setUserPhoto((data.photo.startsWith('http') || data.photo.startsWith('data:')) ? data.photo : `http://localhost:5002${data.photo}`);
+          } else {
+            setUserPhoto(null);
+          }
         } else {
           // Fallback if not found in DB
           setUserName(name);
@@ -32,7 +37,9 @@ const Profile = () => {
       }
     };
 
-    const storedUser = sessionStorage.getItem('calRideUser');
+    const params = new URLSearchParams(window.location.search);
+    const userFromUrl = params.get('user');
+    const storedUser = userFromUrl || sessionStorage.getItem('calRideUser');
     if (storedUser) {
       fetchProfileData(storedUser);
     } else {
@@ -103,9 +110,9 @@ const Profile = () => {
                   </div>
                 </div>
               </div>
-              <button className="btn-book" style={{ marginTop: '2rem' }}>
-                Save Changes
-              </button>
+              <div style={{ marginTop: '2rem', fontSize: '0.82rem', color: '#9ca3af', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                ℹ️ Profile details are synchronized from the EMS Portal and cannot be modified here.
+              </div>
             </>
           )}
         </div>

@@ -803,40 +803,67 @@ app.get('/api/directions', async (req, res) => {
 
 app.get('/api/profile/:name', async (req, res) => {
   try {
-    const userName = req.params.name.toLowerCase();
+    const fs = require('fs');
+    const path = require('path');
+    const logFile = path.join(__dirname, 'api_debug.log');
+    const log = (msg) => fs.appendFileSync(logFile, `[${new Date().toISOString()}] ${msg}\n`);
 
-    // Search across tenants (this is a simplified approach assuming a small number of tenants)
-    // We will look in the organizations collection first
-    const orgs = await mongoose.connection.db.collection('organizations').find({}).toArray();
+    const name = decodeURIComponent(req.params.name).toLowerCase().trim();
+    log(`[ProfileAPI] Fetching profile for name: "${name}"`);
+    
+    // Get list of all databases in the connection cluster
+    const adminDb = mongoose.connection.client.db().admin();
+    const dbsInfo = await adminDb.listDatabases();
+    const tenantDbs = dbsInfo.databases
+      .map(d => d.name)
+      .filter(dbName => dbName.startsWith('ems_tenant_') || dbName === 'ems_new');
 
-    for (const org of orgs) {
-      if (!org.tenantId) continue;
-      const tenantDbName = `ems_tenant_${org.tenantId.toLowerCase().trim()}`;
-      const tenantDb = mongoose.connection.useDb(tenantDbName);
-      const Candidate = tenantDb.model('Candidate', new mongoose.Schema({}, { strict: false }));
-
-      const candidates = await Candidate.find({});
-      const match = candidates.find(c => {
-        const fullName = `${c.firstName || ''} ${c.lastName || ''}`.trim().toLowerCase();
-        return fullName.includes(userName) || (c.firstName && c.firstName.toLowerCase().includes(userName));
-      });
-
-      if (match) {
-        const addr = match.presentAddress || {};
-        const parts = [addr.addressLine1, addr.addressLine2, addr.city, addr.state, addr.country].filter(Boolean);
-
-        return res.json({
-          name: `${match.firstName || ''} ${match.lastName || ''}`.trim(),
-          email: match.emailId || match.officialEmail || '',
-          phone: match.phone || match.workPhone || '',
-          location: parts.length > 0 ? parts.join(', ') : ''
-        });
+    log(`[ProfileAPI] Tenant databases found: ${JSON.stringify(tenantDbs)}`);
+    let candidate = null;
+    let matchedDb = null;
+    
+    for (const dbName of tenantDbs) {
+      const emsDb = mongoose.connection.useDb(dbName);
+      const candidatesCollection = emsDb.collection('candidates');
+      
+      const query = {
+        $or: [
+          { officialEmail: { $regex: new RegExp(name, 'i') } },
+          { emailId: { $regex: new RegExp(name, 'i') } },
+          { firstName: { $regex: new RegExp(name, 'i') } },
+          { lastName: { $regex: new RegExp(name, 'i') } },
+          { $expr: { $regexMatch: { input: { $concat: ["$firstName", " ", "$lastName"] }, regex: name, options: "i" } } }
+        ]
+      };
+      
+      const found = await candidatesCollection.findOne(query);
+      log(`[ProfileAPI] Checked DB "${dbName}": ${found ? `${found.firstName} ${found.lastName}` : 'NULL'}`);
+      if (found) {
+        candidate = found;
+        matchedDb = dbName;
+        break; // Stop at first match
       }
     }
 
+    if (candidate) {
+      const addr = candidate.presentAddress || {};
+      const parts = [addr.addressLine1, addr.addressLine2, addr.city, addr.state, addr.country].filter(Boolean);
+      const locationVal = parts.length > 0 ? parts.join(', ') : (candidate.location || '');
+
+      log(`[ProfileAPI] Match found in DB: ${matchedDb}, Email: ${candidate.emailId}`);
+      return res.json({
+        name: `${candidate.firstName || ''} ${candidate.lastName || ''}`.trim(),
+        email: candidate.emailId || candidate.officialEmail || '',
+        phone: candidate.phone || candidate.workPhone || '',
+        location: locationVal,
+        photo: candidate.photo || ''
+      });
+    }
+
+    log('[ProfileAPI] No candidate matched.');
     res.status(404).json({ error: 'User not found in EMS' });
-  } catch (error) {
-    console.error('Profile fetch error:', error);
+  } catch (err) {
+    console.error('Error fetching profile:', err);
     res.status(500).json({ error: 'Server error fetching profile' });
   }
 });
@@ -1779,6 +1806,7 @@ app.post('/api/support-tickets/:id/reply', async (req, res) => {
     res.status(500).json({ error: 'Failed to add reply' });
   }
 });
+
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);

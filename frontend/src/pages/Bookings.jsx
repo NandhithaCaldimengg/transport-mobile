@@ -3,6 +3,7 @@ import {
   Calendar, Clock, MapPin, Car, XCircle, CheckCircle,
   Briefcase, User, Truck, Loader2, ChevronRight, Bell
 } from 'lucide-react';
+import { jsPDF } from 'jspdf';
 
 const API = `${window.API_BASE_URL || 'http://localhost:5004'}/api`;
 
@@ -18,6 +19,7 @@ const Bookings = () => {
   const [editingPointsRide, setEditingPointsRide] = useState(null);
   const [editBoarding, setEditBoarding] = useState('');
   const [editDropping, setEditDropping] = useState('');
+  const [activeDetailsRide, setActiveDetailsRide] = useState(null);
 
   const [userRole, setUserRole] = useState(() => sessionStorage.getItem('calRideUserRole') || 'passenger');
   const [currentId, setCurrentId] = useState(() => sessionStorage.getItem('calRideVendorId') || '');
@@ -177,6 +179,93 @@ const Bookings = () => {
   const mon = (d) => { try { return new Date(d).toLocaleDateString('en-US', { month: 'short' }).toUpperCase(); } catch { return 'RIDE'; } };
   const day = (d) => { try { return new Date(d).getDate(); } catch { return '•'; } };
 
+  const downloadPDF = (ride) => {
+    const doc = new jsPDF();
+    
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(22);
+    doc.setTextColor(17, 24, 39);
+    doc.text("calRide - Booking Receipt", 14, 25);
+    
+    doc.setDrawColor(229, 231, 235);
+    doc.setLineWidth(0.5);
+    doc.line(14, 30, 196, 30);
+    
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(156, 163, 175);
+    doc.text(`Booking Ref: ${ride.bookingId || 'N/A'}`, 14, 36);
+    doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 42);
+    
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(17, 24, 39);
+    doc.text("Ride Information", 14, 52);
+    
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(55, 65, 81);
+    
+    let y = 60;
+    const drawRow = (label, value) => {
+      doc.setFont("helvetica", "bold");
+      doc.text(label, 14, y);
+      doc.setFont("helvetica", "normal");
+      doc.text(String(value || '—'), 70, y);
+      y += 8;
+    };
+    
+    drawRow("Passenger Name:", ride.passengerName);
+    drawRow("Vehicle Category:", ride.vehicleType);
+    drawRow("Status:", ride.status);
+    drawRow("Scheduled Date & Time:", fmt(ride.date));
+    drawRow("Boarding Spot:", ride.boardingPoint);
+    drawRow("Drop-off Spot:", ride.droppingPoint);
+    drawRow("From (Pickup):", ride.pickup);
+    drawRow("To (Destination):", ride.destination);
+    drawRow("Number of Passengers:", ride.passengers);
+    drawRow("Selected Seat(s):", ride.selectedSeat);
+    drawRow("Payment Method:", ride.paymentMethod);
+    
+    if (ride.assignedVendor) {
+      y += 4;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.setTextColor(17, 24, 39);
+      doc.text("Vendor Details", 14, y);
+      y += 8;
+      doc.setFontSize(11);
+      const vName = typeof ride.assignedVendor === 'object' ? ride.assignedVendor.name : ride.assignedVendor;
+      const vType = typeof ride.assignedVendor === 'object' ? ride.assignedVendor.serviceType : '';
+      drawRow("Vendor Name:", vName);
+      if (vType) drawRow("Service Type:", vType);
+    }
+    
+    if (ride.assignedDriver) {
+      y += 4;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.setTextColor(17, 24, 39);
+      doc.text("Driver Details", 14, y);
+      y += 8;
+      doc.setFontSize(11);
+      const dName = typeof ride.assignedDriver === 'object' ? ride.assignedDriver.name : ride.assignedDriver;
+      const dPhone = typeof ride.assignedDriver === 'object' ? ride.assignedDriver.phone : '';
+      drawRow("Driver Name:", dName);
+      if (dPhone) drawRow("Driver Phone:", dPhone);
+      if (ride.status === 'pickedup' || ride.status === 'completed') {
+        drawRow("Picked Up Time:", fmt(ride.updatedAt));
+      }
+    }
+    
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(9);
+    doc.setTextColor(156, 163, 175);
+    doc.text("Thank you for riding with calRide. Have a safe journey!", 14, y + 10);
+    
+    doc.save(`calRide-Booking-${ride.bookingId || 'receipt'}.pdf`);
+  };
+
   // ── status colour ─────────────────────────────────────────────────
   const statusStyle = (s) => {
     const map = {
@@ -251,208 +340,181 @@ const Bookings = () => {
           <span>Loading bookings...</span>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div style={{
+          background: 'white',
+          border: '1px solid var(--border-color)',
+          borderRadius: '20px',
+          padding: '1.5rem',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.02)',
+          overflowX: 'auto'
+        }}>
           {filteredRides.length === 0 ? (
-            <div style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border-color)', padding: '3rem', textAlign: 'center', color: '#9ca3af' }}>
+            <div style={{ padding: '3rem', textAlign: 'center', color: '#9ca3af' }}>
               No {activeTab} bookings found.
             </div>
           ) : (
-            filteredRides.map((ride) => {
-              const ss = statusStyle(ride.status);
-              return (
-                <div key={ride._id} style={{
-                  background: 'white', borderRadius: '16px',
-                  border: '1px solid var(--border-color)',
-                  padding: '1.5rem', boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-                  display: 'flex', gap: '1.5rem', alignItems: 'flex-start',
-                  opacity: updatingId === ride._id ? 0.6 : 1,
-                  transition: 'opacity 0.2s',
-                }}>
-
-                  {/* Date tile */}
-                  <div style={{ background: '#f9fafb', borderRadius: '12px', padding: '0.6rem 0.9rem', textAlign: 'center', flexShrink: 0, border: '1px solid var(--border-color)', minWidth: '70px' }}>
-                    <div style={{ fontSize: '0.7rem', fontWeight: '700', color: '#9ca3af', letterSpacing: '0.08em' }}>{mon(ride.date)}</div>
-                    <div style={{ fontSize: '1.8rem', fontWeight: '800', color: 'var(--text-dark)', lineHeight: 1.1 }}>{day(ride.date)}</div>
-                  </div>
-
-                  {/* Details */}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
-                      <span style={{ fontWeight: '700', fontSize: '1.05rem', color: 'var(--text-dark)' }}>{ride.vehicleType || 'Cab'} Ride</span>
-                      <span style={{ background: ss.bg, color: ss.color, fontSize: '0.7rem', fontWeight: '700', padding: '0.15rem 0.55rem', borderRadius: '50px', textTransform: 'capitalize' }}>
-                        {ride.status === 'completed' && userRole === 'driver' ? 'dropped' : ride.status}
-                      </span>
-                      {ride.bookingId && (
-                        <span style={{
-                          background: '#f3f4f6', color: '#4b5563',
-                          fontSize: '0.7rem', fontWeight: '700',
-                          padding: '0.15rem 0.55rem', borderRadius: '50px',
-                          fontFamily: 'monospace'
-                        }}>
-                          {ride.bookingId}
-                        </span>
-                      )}
-                    </div>
-
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', marginTop: '0.5rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.85rem', color: '#6b7280' }}>
-                        <Clock size={14} color="#9ca3af" /> {fmt(ride.date)}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.85rem', color: '#6b7280' }}>
-                        <MapPin size={14} color="#9ca3af" /> {ride.pickup} → {ride.destination}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.85rem', color: '#6b7280' }}>
-                        <Car size={14} color="#9ca3af" /> {ride.passengers} passenger{ride.passengers !== 1 ? 's' : ''}
-                      </div>
-                      {ride.selectedSeat && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.85rem', color: '#10b981', fontWeight: '600' }}>
-                          <span style={{ fontSize: '0.9rem' }}>💺</span> {ride.selectedSeat}
-                        </div>
-                      )}
-                    </div>
-
-                    {(ride.boardingPoint || ride.droppingPoint) && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginTop: '0.5rem', fontSize: '0.82rem' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+              <thead>
+                <tr style={{ borderBottom: '2px solid var(--border-color)', color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: '800' }}>
+                  <th style={{ padding: '0.75rem 1rem' }}>Booking ID</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Pickup</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Destination</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Date & Time</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Vehicle</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Seat(s)</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Passengers</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Payment</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Details & Assignments</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Status</th>
+                  <th style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredRides.map((ride) => {
+                  const ss = statusStyle(ride.status);
+                  return (
+                    <tr key={ride._id} style={{ borderBottom: '1px solid var(--border-color)', fontSize: '0.88rem', color: 'var(--text-dark)', opacity: updatingId === ride._id ? 0.6 : 1 }}>
+                      <td style={{ padding: '1rem', fontWeight: '700', fontFamily: 'monospace' }}>{ride.bookingId}</td>
+                      <td style={{ padding: '1rem' }}>
+                        <div>{ride.pickup}</div>
                         {ride.boardingPoint && (
-                          <span style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '0.2rem 0.6rem', borderRadius: '6px', fontWeight: '700' }}>
-                            📍 Boarding: {ride.boardingPoint}
-                          </span>
+                          <div style={{ fontSize: '0.75rem', color: '#047857', marginTop: '0.2rem' }}>📍 Boarding: {ride.boardingPoint}</div>
                         )}
+                      </td>
+                      <td style={{ padding: '1rem' }}>
+                        <div>{ride.destination}</div>
                         {ride.droppingPoint && (
-                          <span style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '0.2rem 0.6rem', borderRadius: '6px', fontWeight: '700' }}>
-                            🏁 Drop-off: {ride.droppingPoint}
-                          </span>
+                          <div style={{ fontSize: '0.75rem', color: '#1d4ed8', marginTop: '0.2rem' }}>🏁 Drop-off: {ride.droppingPoint}</div>
                         )}
-                      </div>
-                    )}
-
-                    {/* ─── PASSENGER view: vendor info + driver info once assigned ─── */}
-                    {userRole === 'passenger' && (
-                      <div style={{ marginTop: '1rem', borderTop: '1px dashed #e5e7eb', paddingTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '1.5rem' }}>
-                        {/* vendor assignment */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', color: '#6b7280' }}>
-                          <Briefcase size={14} color="#9ca3af" />
-                          <span>Vendor:</span>
-                          {ride.status === 'upcoming' ? (
-                            <select
-                              value={ride.assignedVendor?._id || ride.assignedVendor || ''}
-                              onChange={(e) => handleAssignVendor(ride._id, e.target.value)}
-                              style={{ padding: '0.3rem 0.65rem', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '0.82rem', outline: 'none' }}>
-                              <option value="">Unassigned</option>
-                              {vendors.map(v => <option key={v._id} value={v._id}>{v.name} ({v.serviceType})</option>)}
-                            </select>
-                          ) : (
-                            <strong style={{ color: '#111827' }}>{ride.assignedVendor?.name || '—'}</strong>
-                          )}
-                        </div>
-
-                        {/* driver info (visible once assigned by vendor) */}
-                        {ride.assignedDriver && (
-                          <div style={{
-                            display: 'flex', alignItems: 'center', gap: '0.5rem',
-                            background: ride.driverAcceptance === 'rejected' ? '#fef2f2' : ride.driverAcceptance === 'accepted' ? '#f0fdf4' : '#fffbe6',
-                            border: `1px solid ${ride.driverAcceptance === 'rejected' ? '#fecaca' : ride.driverAcceptance === 'accepted' ? '#86efac' : '#ffe58f'}`,
-                            padding: '0.4rem 0.85rem', borderRadius: '10px', fontSize: '0.82rem',
-                            color: ride.driverAcceptance === 'rejected' ? '#dc2626' : ride.driverAcceptance === 'accepted' ? '#16a34a' : '#d48806',
-                            fontWeight: '600',
-                          }}>
-                            <Truck size={14} />
-                            <span>Assigned Driver: <strong>{ride.assignedDriver?.name || '—'}</strong></span>
-                            {ride.assignedDriver?.phone && <span style={{ fontWeight: '400', color: '#6b7280' }}>· {ride.assignedDriver.phone}</span>}
-                            <span style={{ fontSize: '0.7rem', padding: '0.1rem 0.4rem', borderRadius: '4px', background: 'white', border: '1px solid currentColor', textTransform: 'capitalize' }}>
-                              {ride.driverAcceptance || 'pending'}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* ─── VENDOR view: assign driver ─── */}
-                    {userRole === 'vendor' && (
-                      <div style={{ marginTop: '1rem', borderTop: '1px dashed #e5e7eb', paddingTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '1.5rem', alignItems: 'center' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', color: '#6b7280' }}>
-                          <Truck size={14} color="#9ca3af" />
-                          <span>Assign Driver:</span>
-                          {ride.status === 'upcoming' || ride.status === 'pickedup' ? (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                              <select
-                                value={ride.assignedDriver?._id || ride.assignedDriver || ''}
-                                onChange={(e) => handleAssignDriver(ride._id, e.target.value)}
-                                style={{ padding: '0.3rem 0.65rem', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '0.82rem', outline: 'none' }}>
-                                <option value="">Select Driver</option>
-                                {drivers.map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
-                              </select>
-                              {ride.assignedDriver && (
-                                <span style={{
-                                  fontSize: '0.72rem', fontWeight: '700', padding: '0.15rem 0.5rem', borderRadius: '4px',
-                                  background: ride.driverAcceptance === 'accepted' ? '#ecfdf5' : '#fef3c7',
-                                  color: ride.driverAcceptance === 'accepted' ? '#059669' : '#d97706',
-                                  textTransform: 'capitalize'
-                                }}>
-                                  {ride.driverAcceptance || 'pending'}
-                                </span>
+                      </td>
+                      <td style={{ padding: '1rem', color: 'var(--text-muted)' }}>{fmt(ride.date)}</td>
+                      <td style={{ padding: '1rem' }}>{ride.vehicleType}</td>
+                      <td style={{ padding: '1rem', fontWeight: '600', color: '#10b981' }}>{ride.selectedSeat || 'N/A'}</td>
+                      <td style={{ padding: '1rem', textAlign: 'center' }}>{ride.passengers}</td>
+                      <td style={{ padding: '1rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>{ride.paymentMethod}</td>
+                      
+                      {/* Details & Assignments Column */}
+                      <td style={{ padding: '1rem' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                          {/* Vendor info / drop down */}
+                          {userRole === 'passenger' && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem' }}>
+                              <span style={{ color: '#6b7280' }}>Vendor:</span>
+                              {ride.status === 'upcoming' ? (
+                                <select
+                                  value={ride.assignedVendor?._id || ride.assignedVendor || ''}
+                                  onChange={(e) => handleAssignVendor(ride._id, e.target.value)}
+                                  style={{ padding: '0.2rem 0.4rem', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '0.8rem', outline: 'none' }}>
+                                  <option value="">Unassigned</option>
+                                  {vendors.map(v => <option key={v._id} value={v._id}>{v.name} ({v.serviceType})</option>)}
+                                </select>
+                              ) : (
+                                <strong>{ride.assignedVendor?.name || '—'}</strong>
                               )}
                             </div>
-                          ) : (
-                            <strong style={{ color: '#111827' }}>{ride.assignedDriver?.name || '—'}</strong>
+                          )}
+
+                          {/* Driver Info/Assigned info */}
+                          {userRole === 'vendor' && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem' }}>
+                              <span style={{ color: '#6b7280' }}>Driver:</span>
+                              {ride.status === 'upcoming' || ride.status === 'pickedup' ? (
+                                <select
+                                  value={ride.assignedDriver?._id || ride.assignedDriver || ''}
+                                  onChange={(e) => handleAssignDriver(ride._id, e.target.value)}
+                                  style={{ padding: '0.2rem 0.4rem', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '0.8rem', outline: 'none' }}>
+                                  <option value="">Select Driver</option>
+                                  {drivers.map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
+                                </select>
+                              ) : (
+                                <strong>{ride.assignedDriver?.name || '—'}</strong>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Driver Acceptance */}
+                          {ride.assignedDriver && (
+                            <div style={{ fontSize: '0.75rem', color: '#4b5563' }}>
+                              Driver: <strong>{ride.assignedDriver?.name || '—'}</strong>
+                              <span style={{
+                                marginLeft: '0.3rem',
+                                fontSize: '0.65rem',
+                                padding: '0.05rem 0.25rem',
+                                borderRadius: '4px',
+                                background: ride.driverAcceptance === 'accepted' ? '#ecfdf5' : ride.driverAcceptance === 'rejected' ? '#fef2f2' : '#fffbe6',
+                                color: ride.driverAcceptance === 'accepted' ? '#10b981' : ride.driverAcceptance === 'rejected' ? '#ef4444' : '#d97706',
+                                border: '1px solid currentColor',
+                                textTransform: 'capitalize'
+                              }}>
+                                {ride.driverAcceptance || 'pending'}
+                              </span>
+                            </div>
+                          )}
+
+                          {ride.driverRejectionReason && (
+                            <div style={{ fontSize: '0.7rem', color: '#dc2626' }}>
+                              Rejected: {ride.driverRejectionReason}
+                            </div>
                           )}
                         </div>
+                      </td>
 
-                        {ride.driverRejectionReason && (
-                          <div style={{ fontSize: '0.78rem', color: '#dc2626', background: '#fef2f2', padding: '0.2rem 0.6rem', borderRadius: '6px', border: '1px solid #fee2e2' }}>
-                            ⚠️ Rejected Reason: <strong>{ride.driverRejectionReason}</strong>
-                          </div>
-                        )}
+                      <td style={{ padding: '1rem' }}>
+                        <span className={`status-pill status-${ride.status}`}>
+                          {ride.status === 'completed' && userRole === 'driver' ? 'dropped' : ride.status}
+                        </span>
+                      </td>
 
-                        <div style={{ fontSize: '0.82rem', color: '#6b7280' }}>
-                          Payment: <strong>{ride.paymentMethod}</strong>
+                      {/* Actions Column */}
+                      <td style={{ padding: '1rem' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', minWidth: '120px' }}>
+                          <button
+                            onClick={() => setActiveDetailsRide(ride)}
+                            style={{
+                              background: '#fbbf2418',
+                              border: '1px solid #fbbf2455',
+                              borderRadius: '6px',
+                              padding: '0.3rem 0.6rem',
+                              color: '#fbbf24',
+                              fontWeight: '700',
+                              fontSize: '0.75rem',
+                              cursor: 'pointer',
+                              textAlign: 'center'
+                            }}
+                          >
+                            View More
+                          </button>
+                          
+                          {(userRole === 'driver' || userRole === 'vendor') && ride.status === 'upcoming' && (
+                            <>
+                              <button onClick={() => { setEditingPointsRide(ride); setEditBoarding(ride.boardingPoint || ''); setEditDropping(ride.droppingPoint || ''); }} style={{ ...btnStyle('#d97706', '#fffbe6', '#ffe58f'), padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}>
+                                📍 Set Points
+                              </button>
+                              <button onClick={() => handleDriverPickup(ride._id)} style={{ ...btnStyle('#2563eb'), padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}>
+                                <Truck size={12} /> Picked Up
+                              </button>
+                              <button onClick={() => handleDriverComplete(ride._id)} style={{ ...btnStyle('#10b981'), padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}>
+                                <CheckCircle size={12} /> Dropped
+                              </button>
+                            </>
+                          )}
+                          {(userRole === 'driver' || userRole === 'vendor') && ride.status === 'pickedup' && (
+                            <button onClick={() => handleDriverComplete(ride._id)} style={{ ...btnStyle('#10b981'), padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}>
+                              <CheckCircle size={12} /> Drop Off
+                            </button>
+                          )}
+                          {ride.status === 'upcoming' && (
+                            <button onClick={() => handleCancelRide(ride._id)} style={{ ...btnStyle('#dc2626', '#fef2f2', '#fee2e2'), padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}>
+                              <XCircle size={12} /> Cancel
+                            </button>
+                          )}
                         </div>
-                      </div>
-                    )}
-
-                    {/* ─── DRIVER view: pickup and route summary ─── */}
-                    {userRole === 'driver' && (
-                      <div style={{ marginTop: '1rem', borderTop: '1px dashed #e5e7eb', paddingTop: '0.75rem', fontSize: '0.82rem', color: '#4b5563' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <User size={13} color="#9ca3af" />
-                          <span>Booked for <strong>1 passenger</strong> · Payment: <strong>{ride.paymentMethod}</strong></span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* ─── Action buttons ─── */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flexShrink: 0, minWidth: '120px' }}>
-                    {/* DRIVER / VENDOR actions */}
-                    {(userRole === 'driver' || userRole === 'vendor') && ride.status === 'upcoming' && (
-                      <>
-                        <button onClick={() => { setEditingPointsRide(ride); setEditBoarding(ride.boardingPoint || ''); setEditDropping(ride.droppingPoint || ''); }} style={btnStyle('#d97706', '#fffbe6', '#ffe58f')}>
-                          📍 Set Points
-                        </button>
-                        <button onClick={() => handleDriverPickup(ride._id)} style={btnStyle('#2563eb')}>
-                          <Truck size={14} /> Picked Up
-                        </button>
-                        <button onClick={() => handleDriverComplete(ride._id)} style={btnStyle('#10b981')}>
-                          <CheckCircle size={14} /> Dropped
-                        </button>
-                      </>
-                    )}
-                    {(userRole === 'driver' || userRole === 'vendor') && ride.status === 'pickedup' && (
-                      <button onClick={() => handleDriverComplete(ride._id)} style={btnStyle('#10b981')}>
-                        <CheckCircle size={14} /> Drop Off
-                      </button>
-                    )}
-
-                    {/* Cancel booking — visible on any upcoming ride */}
-                    {ride.status === 'upcoming' && (
-                      <button onClick={() => handleCancelRide(ride._id)} style={btnStyle('#dc2626', '#fef2f2', '#fee2e2')}>
-                        <XCircle size={14} /> Cancel
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           )}
         </div>
       )}
@@ -528,6 +590,177 @@ const Bookings = () => {
               >
                 Save & Email Passenger
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View More Details Modal */}
+      {activeDetailsRide && (
+        <div style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', zIndex: 99999,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem',
+          backdropFilter: 'blur(4px)'
+        }}>
+          <div style={{
+            background: 'white', borderRadius: '24px', padding: '2.5rem',
+            maxWidth: '780px', width: '90%', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.15)',
+            position: 'relative', display: 'flex', flexDirection: 'column', gap: '1.25rem'
+          }}>
+            {/* Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.75rem' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.4rem', color: '#111827', fontWeight: '800' }}>
+                  Booking Details
+                </h3>
+                <span style={{ fontSize: '0.8rem', color: '#9ca3af', fontFamily: 'monospace' }}>
+                  Ref: {activeDetailsRide.bookingId || '—'}
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <button
+                  onClick={() => downloadPDF(activeDetailsRide)}
+                  style={{
+                    background: '#fbbf24', color: '#111', border: 'none',
+                    padding: '0.5rem 1rem', borderRadius: '8px', fontWeight: '700',
+                    fontSize: '0.82rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem',
+                    boxShadow: '0 2px 6px rgba(251, 191, 36, 0.3)'
+                  }}
+                  title="Download Receipt as PDF"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  PDF
+                </button>
+                <button
+                  onClick={() => setActiveDetailsRide(null)}
+                  style={{
+                    background: '#f3f4f6', border: 'none', cursor: 'pointer',
+                    width: '32px', height: '32px', borderRadius: '50%',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center'
+                  }}
+                >
+                  <XCircle size={18} color="#4b5563" />
+                </button>
+              </div>
+            </div>
+
+            {/* Content Details */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingRight: '0.25rem', fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif', color: '#374151' }}>
+              
+              {/* Ride Information Section */}
+              <div>
+                <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '1rem', color: '#111827', fontWeight: 'bold', borderBottom: '1px solid #e5e7eb', paddingBottom: '0.25rem' }}>
+                  Ride Information
+                </h4>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem', textAlign: 'left' }}>
+                  <tbody>
+                    <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <td style={{ width: '220px', padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>Passenger Name:</td>
+                      <td style={{ padding: '0.45rem 0' }}>{activeDetailsRide.passengerName || 'Employee'}</td>
+                    </tr>
+                    <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <td style={{ padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>Vehicle Category:</td>
+                      <td style={{ padding: '0.45rem 0' }}>{activeDetailsRide.vehicleType}</td>
+                    </tr>
+                    <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <td style={{ padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>Status:</td>
+                      <td style={{ padding: '0.45rem 0' }}>{activeDetailsRide.status}</td>
+                    </tr>
+                    <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <td style={{ padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>Scheduled Date & Time:</td>
+                      <td style={{ padding: '0.45rem 0' }}>{fmt(activeDetailsRide.date)}</td>
+                    </tr>
+                    <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <td style={{ padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>Boarding Spot:</td>
+                      <td style={{ padding: '0.45rem 0' }}>{activeDetailsRide.boardingPoint || '—'}</td>
+                    </tr>
+                    <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <td style={{ padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>Drop-off Spot:</td>
+                      <td style={{ padding: '0.45rem 0' }}>{activeDetailsRide.droppingPoint || '—'}</td>
+                    </tr>
+                    <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <td style={{ padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>From (Pickup):</td>
+                      <td style={{ padding: '0.45rem 0', lineHeight: '1.4' }}>{activeDetailsRide.pickup}</td>
+                    </tr>
+                    <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <td style={{ padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>To (Destination):</td>
+                      <td style={{ padding: '0.45rem 0', lineHeight: '1.4' }}>{activeDetailsRide.destination}</td>
+                    </tr>
+                    <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <td style={{ padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>Number of Passengers:</td>
+                      <td style={{ padding: '0.45rem 0' }}>{activeDetailsRide.passengers}</td>
+                    </tr>
+                    {activeDetailsRide.selectedSeat && (
+                      <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                        <td style={{ padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>Selected Seat(s):</td>
+                        <td style={{ padding: '0.45rem 0' }}>{activeDetailsRide.selectedSeat}</td>
+                      </tr>
+                    )}
+                    <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <td style={{ padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>Payment Method:</td>
+                      <td style={{ padding: '0.45rem 0' }}>{activeDetailsRide.paymentMethod}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Vendor Details Section */}
+              {activeDetailsRide.assignedVendor && (
+                <div>
+                  <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '1rem', color: '#111827', fontWeight: 'bold', borderBottom: '1px solid #e5e7eb', paddingBottom: '0.25rem' }}>
+                    Vendor Details
+                  </h4>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem', textAlign: 'left' }}>
+                    <tbody>
+                      <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                        <td style={{ width: '220px', padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>Vendor Name:</td>
+                        <td style={{ padding: '0.45rem 0' }}>{typeof activeDetailsRide.assignedVendor === 'object' ? activeDetailsRide.assignedVendor.name : activeDetailsRide.assignedVendor}</td>
+                      </tr>
+                      {typeof activeDetailsRide.assignedVendor === 'object' && activeDetailsRide.assignedVendor.serviceType && (
+                        <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                          <td style={{ padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>Service Type:</td>
+                          <td style={{ padding: '0.45rem 0' }}>{activeDetailsRide.assignedVendor.serviceType}</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Driver Details Section */}
+              {activeDetailsRide.assignedDriver && (
+                <div>
+                  <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '1rem', color: '#111827', fontWeight: 'bold', borderBottom: '1px solid #e5e7eb', paddingBottom: '0.25rem' }}>
+                    Driver Details
+                  </h4>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem', textAlign: 'left' }}>
+                    <tbody>
+                      <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                        <td style={{ width: '220px', padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>Driver Name:</td>
+                        <td style={{ padding: '0.45rem 0' }}>{typeof activeDetailsRide.assignedDriver === 'object' ? activeDetailsRide.assignedDriver.name : activeDetailsRide.assignedDriver}</td>
+                      </tr>
+                      {typeof activeDetailsRide.assignedDriver === 'object' && activeDetailsRide.assignedDriver.phone && (
+                        <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                          <td style={{ padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>Driver Phone:</td>
+                          <td style={{ padding: '0.45rem 0' }}>{activeDetailsRide.assignedDriver.phone}</td>
+                        </tr>
+                      )}
+                      {(activeDetailsRide.status === 'pickedup' || activeDetailsRide.status === 'completed') && (
+                        <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                          <td style={{ padding: '0.45rem 0', fontWeight: 'bold', color: '#111827' }}>Picked Up Time:</td>
+                          <td style={{ padding: '0.45rem 0' }}>{fmt(activeDetailsRide.updatedAt)}</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Muted Footer text */}
+              <div style={{ borderTop: '1px solid #f3f4f6', paddingTop: '1rem', marginTop: '0.5rem', textAlign: 'center', fontSize: '0.8rem', color: '#9ca3af', fontStyle: 'italic' }}>
+                Thank you for riding with calRide. Have a safe journey!
+              </div>
+
             </div>
           </div>
         </div>

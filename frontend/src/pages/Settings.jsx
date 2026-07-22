@@ -559,7 +559,7 @@ const Settings = () => {
       <Panel>
         {/* header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.25rem' }}>
-          <button onClick={goBack} style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '0.45rem', borderRadius: '50%', display: 'flex', alignItems: 'center' }}>
+          <button onClick={() => setPrefSubPanel(null)} style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '0.45rem', borderRadius: '50%', display: 'flex', alignItems: 'center' }}>
             <ArrowLeft size={16} color="#374151" />
           </button>
           <h3 style={{ fontSize: '1.1rem', fontWeight: '800', margin: 0 }}>

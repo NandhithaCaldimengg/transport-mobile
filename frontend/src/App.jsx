@@ -41,12 +41,12 @@ const AppContent = () => {
     setLoadingRules(true);
     setShowRulesModal(true);
     try {
-      const activeUser = sessionStorage.getItem('calRideUser') || '';
-      const url = `${window.API_BASE_URL || 'http://localhost:5004'}/api/transport-settings?username=${encodeURIComponent(activeUser)}`;
+      const url = `${window.API_BASE_URL || 'http://localhost:5004'}/api/configurations`;
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
-        setRules(data);
+        const activeRules = (data.rules || []).filter(r => r.active !== false);
+        setRules(activeRules);
       }
     } catch (e) {
       console.error('Error fetching rules:', e);
@@ -807,34 +807,32 @@ const AppContent = () => {
               <X size={16} />
             </button>
             <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.25rem', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#fbbf24' }}>
-              📋 Transport Deduction Rules
+              📋 Transport Rules & Regulations
             </h3>
             <p style={{ fontSize: '0.85rem', color: '#9ca3af', marginBottom: '1.5rem', lineHeight: '1.4' }}>
-              These rules are configured in the EMS portal and apply to all ride bookings automatically.
+              These rules are configured in the configurations portal and apply to all transport bookings.
             </p>
 
             {loadingRules ? (
               <div style={{ textAlign: 'center', padding: '1.5rem', color: '#9ca3af' }}>Loading rules...</div>
-            ) : rules ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                {/* Guidelines Section */}
-                {rules.guidelines && rules.guidelines.length > 0 ? (
-                  <div>
-                    <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.9rem', color: '#fbbf24', fontWeight: '700' }}>
-                      📋 Policy Guidelines
-                    </h4>
-                    <ul style={{ paddingLeft: '1.2rem', margin: 0, fontSize: '0.82rem', color: '#cbd5e1', display: 'flex', flexDirection: 'column', gap: '0.4rem', listStyleType: 'disc' }}>
-                      {rules.guidelines.map((g, idx) => (
-                        <li key={idx} style={{ lineHeight: '1.4' }}>{g}</li>
-                      ))}
-                    </ul>
+            ) : rules && rules.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxHeight: '320px', overflowY: 'auto', paddingRight: '0.5rem' }}>
+                {rules.map((rule, idx) => (
+                  <div key={idx} style={{ background: '#2d3748', padding: '0.75rem 1rem', borderRadius: '10px', borderLeft: '3px solid #fbbf24' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
+                      <span style={{ fontSize: '0.9rem', fontWeight: '700', color: '#fbbf24' }}>{rule.title}</span>
+                      {rule.category && (
+                        <span style={{ fontSize: '0.7rem', color: '#a0aec0', background: '#1a202c', padding: '0.15rem 0.45rem', borderRadius: '4px', textTransform: 'uppercase', fontWeight: 'bold' }}>
+                          {rule.category}
+                        </span>
+                      )}
+                    </div>
+                    <p style={{ fontSize: '0.8rem', color: '#e2e8f0', margin: 0, lineHeight: '1.4' }}>{rule.description}</p>
                   </div>
-                ) : (
-                  <div style={{ color: '#9ca3af', fontSize: '0.85rem', textAlign: 'center' }}>No guidelines configured.</div>
-                )}
+                ))}
               </div>
             ) : (
-              <div style={{ color: '#9ca3af', fontSize: '0.85rem', textAlign: 'center' }}>No deduction rules configured.</div>
+              <div style={{ color: '#9ca3af', fontSize: '0.85rem', textAlign: 'center' }}>No rules and regulations configured.</div>
             )}
           </div>
         </div>

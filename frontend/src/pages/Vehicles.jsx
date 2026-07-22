@@ -107,7 +107,7 @@ const CategoryRow = ({ category, vehicles, isVendor, onDelete }) => {
 
 // ── Add Vehicle Modal ──────────────────────────────────────────────
 const makeEmptyForm = (categories) => ({
-  name: '', category: categories[0] || 'Cabs', description: '', seats: 0, luggage: 2, price: '', plateNumber: '', image: '',
+  name: '', category: categories[0] || 'Cabs', description: '', seats: 4, luggage: 2, price: '', plateNumber: '', image: '',
   customSeats: []
 });
 
@@ -193,12 +193,22 @@ const AddVehicleModal = ({ onClose, onSave, saving, categories }) => {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-              <label style={{ fontSize: '0.82rem', fontWeight: '700', color: '#374151' }}>Total Seats (Auto-calculated)</label>
+              <label style={{ fontSize: '0.82rem', fontWeight: '700', color: '#374151' }}>Total Seats</label>
               <input
                 type="number"
-                disabled
+                disabled={(form.customSeats || []).length > 0}
                 value={(form.customSeats || []).length || form.seats}
-                style={{ padding: '0.65rem 0.85rem', border: '1px solid #e5e7eb', borderRadius: '10px', fontSize: '0.9rem', background: '#f9fafb', fontWeight: '800', color: '#2563eb' }}
+                onChange={(e) => set('seats', Math.max(1, Number(e.target.value)))}
+                style={{
+                  padding: '0.65rem 0.85rem',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '10px',
+                  fontSize: '0.9rem',
+                  outline: 'none',
+                  background: (form.customSeats || []).length > 0 ? '#f9fafb' : '#ffffff',
+                  fontWeight: '800',
+                  color: '#2563eb'
+                }}
               />
             </div>
             {field('Luggage Capacity', 'luggage', 'number', '2')}

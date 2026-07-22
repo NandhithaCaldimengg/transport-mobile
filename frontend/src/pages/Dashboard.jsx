@@ -3,6 +3,7 @@ import {
   BarChart3, Car, Users, CreditCard, Calendar,
   MapPin, User, Clock, ArrowUpRight, Activity, Shield, Download, SlidersHorizontal
 } from 'lucide-react';
+import { jsPDF } from 'jspdf';
 
 const API = `${window.API_BASE_URL || 'http://localhost:5004'}/api`;
 
@@ -49,6 +50,101 @@ const Dashboard = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const fmt = (d) => {
+    try {
+      const dt = new Date(d);
+      return dt.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })
+             + ' • ' + dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    } catch { return d; }
+  };
+
+  const downloadPDF = (ride) => {
+    const doc = new jsPDF();
+    
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(22);
+    doc.setTextColor(17, 24, 39);
+    doc.text("calRide - Booking Receipt", 14, 25);
+    
+    doc.setDrawColor(229, 231, 235);
+    doc.setLineWidth(0.5);
+    doc.line(14, 30, 196, 30);
+    
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(156, 163, 175);
+    doc.text(`Booking Ref: ${ride.bookingId || 'N/A'}`, 14, 36);
+    doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 42);
+    
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(17, 24, 39);
+    doc.text("Ride Information", 14, 52);
+    
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(55, 65, 81);
+    
+    let y = 60;
+    const drawRow = (label, value) => {
+      doc.setFont("helvetica", "bold");
+      doc.text(label, 14, y);
+      doc.setFont("helvetica", "normal");
+      doc.text(String(value || '—'), 70, y);
+      y += 8;
+    };
+    
+    drawRow("Passenger Name:", ride.passengerName);
+    drawRow("Vehicle Category:", ride.vehicleType);
+    drawRow("Status:", ride.status);
+    drawRow("Scheduled Date & Time:", fmt(ride.date));
+    drawRow("Boarding Spot:", ride.boardingPoint);
+    drawRow("Drop-off Spot:", ride.droppingPoint);
+    drawRow("From (Pickup):", ride.pickup);
+    drawRow("To (Destination):", ride.destination);
+    drawRow("Number of Passengers:", ride.passengers);
+    drawRow("Selected Seat(s):", ride.selectedSeat);
+    drawRow("Payment Method:", ride.paymentMethod);
+    
+    if (ride.assignedVendor) {
+      y += 4;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.setTextColor(17, 24, 39);
+      doc.text("Vendor Details", 14, y);
+      y += 8;
+      doc.setFontSize(11);
+      const vName = typeof ride.assignedVendor === 'object' ? ride.assignedVendor.name : ride.assignedVendor;
+      const vType = typeof ride.assignedVendor === 'object' ? ride.assignedVendor.serviceType : '';
+      drawRow("Vendor Name:", vName);
+      if (vType) drawRow("Service Type:", vType);
+    }
+    
+    if (ride.assignedDriver) {
+      y += 4;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.setTextColor(17, 24, 39);
+      doc.text("Driver Details", 14, y);
+      y += 8;
+      doc.setFontSize(11);
+      const dName = typeof ride.assignedDriver === 'object' ? ride.assignedDriver.name : ride.assignedDriver;
+      const dPhone = typeof ride.assignedDriver === 'object' ? ride.assignedDriver.phone : '';
+      drawRow("Driver Name:", dName);
+      if (dPhone) drawRow("Driver Phone:", dPhone);
+      if (ride.status === 'pickedup' || ride.status === 'completed') {
+        drawRow("Picked Up Time:", fmt(ride.updatedAt));
+      }
+    }
+    
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(9);
+    doc.setTextColor(156, 163, 175);
+    doc.text("Thank you for riding with calRide. Have a safe journey!", 14, y + 10);
+    
+    doc.save(`calRide-Booking-${ride.bookingId || 'receipt'}.pdf`);
   };
 
   useEffect(() => {
@@ -279,13 +375,6 @@ const Dashboard = () => {
         </button>
       </div>
 
-      {/* Tabs navigation */}
-      <div style={{ display: 'flex', gap: '0.5rem', background: '#f3f4f6', padding: '0.4rem', borderRadius: '16px', alignSelf: 'flex-start', border: '1px solid #e5e7eb' }}>
-        <button onClick={() => { setViewTab('bookings'); clearFilters(); }} style={getTabStyle(viewTab === 'bookings')}>Bookings</button>
-        <button onClick={() => { setViewTab('vendors'); clearFilters(); }} style={getTabStyle(viewTab === 'vendors')}>Vendors List</button>
-        <button onClick={() => { setViewTab('drivers'); clearFilters(); }} style={getTabStyle(viewTab === 'drivers')}>Drivers List</button>
-        <button onClick={() => { setViewTab('assigned_drivers'); clearFilters(); }} style={getTabStyle(viewTab === 'assigned_drivers')}>Assigned Drivers</button>
-      </div>
 
       {/* Filter Control Center */}
       <div style={{
@@ -323,6 +412,31 @@ const Dashboard = () => {
           gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
           gap: '1rem'
         }}>
+          {/* View Tab Selector Dropdown */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>View Report / List</label>
+            <select 
+              value={viewTab}
+              onChange={(e) => { setViewTab(e.target.value); clearFilters(); }}
+              style={{
+                padding: '0.6rem 0.85rem',
+                borderRadius: '10px',
+                border: '1px solid var(--border-color)',
+                fontSize: '0.85rem',
+                outline: 'none',
+                background: '#ffffff',
+                cursor: 'pointer',
+                fontWeight: '700',
+                color: 'var(--text-dark)'
+              }}
+            >
+              <option value="bookings">Bookings</option>
+              <option value="vendors">Vendors List</option>
+              <option value="drivers">Drivers List</option>
+              <option value="assigned_drivers">Assigned Drivers</option>
+            </select>
+          </div>
+
           {/* Text Search - universal to all tabs */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
             <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>Search Query</label>
@@ -501,12 +615,13 @@ const Dashboard = () => {
                     <th style={{ padding: '0.75rem 1rem' }}>Passengers</th>
                     <th style={{ padding: '0.75rem 1rem' }}>Payment</th>
                     <th style={{ padding: '0.75rem 1rem' }}>Status</th>
+                    <th style={{ padding: '0.75rem 1rem', width: '50px', textAlign: 'center' }}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredBookings.length === 0 ? (
                     <tr>
-                      <td colSpan={11} style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>No matching bookings found.</td>
+                      <td colSpan={12} style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>No matching bookings found.</td>
                     </tr>
                   ) : (
                     filteredBookings.map((b) => (
@@ -555,24 +670,44 @@ const Dashboard = () => {
                         <td style={{ padding: '1rem', textAlign: 'center' }}>{b.passengers || 1}</td>
                         <td style={{ padding: '1rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>{b.paymentMethod || 'Salary Deduction'}</td>
                         <td style={{ padding: '1rem' }}>
-                          <span style={{
-                            display: 'inline-block',
-                            padding: '0.2rem 0.6rem',
-                            borderRadius: '20px',
-                            fontSize: '0.72rem',
-                            fontWeight: '800',
-                            textTransform: 'uppercase',
-                            background: b.status === 'completed' ? '#ecfdf5' : b.status === 'upcoming' ? '#eff6ff' : '#fef2f2',
-                            color: b.status === 'completed' ? '#10b981' : b.status === 'upcoming' ? '#3b82f6' : '#ef4444',
-                          }}>
+                          <span className={`status-pill status-${b.status}`}>
                             {b.status}
                           </span>
+                        </td>
+                        <td style={{ padding: '1rem', textAlign: 'center' }}>
+                          <button
+                            onClick={() => downloadPDF(b)}
+                            style={{
+                              background: '#fbbf2418',
+                              border: '1px solid #fbbf2488',
+                              borderRadius: '6px',
+                              padding: '0.4rem',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: '#fbbf24',
+                              transition: 'all 0.15s'
+                            }}
+                            onMouseOver={(e) => {
+                              e.currentTarget.style.background = '#fbbf24';
+                              e.currentTarget.style.color = '#111827';
+                            }}
+                            onMouseOut={(e) => {
+                              e.currentTarget.style.background = '#fbbf2418';
+                              e.currentTarget.style.color = '#fbbf24';
+                            }}
+                            title="Download Receipt as PDF"
+                          >
+                            <Download size={14} />
+                          </button>
                         </td>
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
+
             </div>
           </>
         )}

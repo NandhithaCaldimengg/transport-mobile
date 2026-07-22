@@ -77,7 +77,7 @@ export const MODULE_REGISTRY = [
     path:      '/onemile',
     icon:      MapPin,
     component: OneMile,
-    inNav:     true,
+    inNav:     false,
   },
   {
     key:       'vendors',

@@ -209,10 +209,10 @@ const SupportTickets = () => {
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.5rem' }}>
                 <span style={{ fontWeight: '800', fontSize: '0.82rem', color: '#6b7280' }}>{selectedTicket.ticketId}</span>
-                <span style={{ fontSize: '0.7rem', fontWeight: '800', padding: '0.15rem 0.5rem', borderRadius: '4px', background: getStatusBadge(selectedTicket.status).bg, color: getStatusBadge(selectedTicket.status).color }}>
+                <span className={`status-pill status-${selectedTicket.status.toLowerCase().replace(' ', '-')}`} style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
                   ● {selectedTicket.status}
                 </span>
-                <span style={{ fontSize: '0.7rem', fontWeight: '800', padding: '0.15rem 0.5rem', borderRadius: '4px', background: getPriorityBadge(selectedTicket.priority).bg, color: getPriorityBadge(selectedTicket.priority).color, border: `1px solid ${getPriorityBadge(selectedTicket.priority).border}` }}>
+                <span className={`status-pill status-${selectedTicket.priority.toLowerCase()}`} style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
                   {selectedTicket.priority} Priority
                 </span>
               </div>
@@ -364,13 +364,13 @@ const SupportTickets = () => {
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
                       <span style={{ fontWeight: '800', fontSize: '0.78rem', color: '#6b7280' }}>{t.ticketId}</span>
-                      <span style={{ fontSize: '0.68rem', fontWeight: '800', background: '#f3f4f6', color: '#374151', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
+                      <span className="status-pill status-filtered" style={{ fontSize: '0.68rem', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
                         {t.category}
                       </span>
-                      <span style={{ fontSize: '0.68rem', fontWeight: '800', padding: '0.15rem 0.5rem', borderRadius: '4px', background: getPriorityBadge(t.priority).bg, color: getPriorityBadge(t.priority).color }}>
+                      <span className={`status-pill status-${t.priority.toLowerCase()}`} style={{ fontSize: '0.68rem', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
                         {t.priority}
                       </span>
-                      <span style={{ fontSize: '0.68rem', fontWeight: '800', padding: '0.15rem 0.5rem', borderRadius: '4px', background: getStatusBadge(t.status).bg, color: getStatusBadge(t.status).color }}>
+                      <span className={`status-pill status-${t.status.toLowerCase().replace(' ', '-')}`} style={{ fontSize: '0.68rem', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
                         ● {t.status}
                       </span>
                     </div>

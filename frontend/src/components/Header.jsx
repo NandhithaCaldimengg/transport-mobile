@@ -198,6 +198,27 @@ const Header = () => {
     return () => window.removeEventListener('message', handleMessage);
   }, [location.search]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const userFromUrl = params.get('user');
+    const storedUser = userFromUrl || sessionStorage.getItem('calRideUser');
+    if (storedUser) {
+      fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/profile/${encodeURIComponent(storedUser)}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data && data.photo) {
+            const photoUrl = (data.photo.startsWith('http') || data.photo.startsWith('data:')) ? data.photo : `http://localhost:5002${data.photo}`;
+            setUserPhoto(photoUrl);
+            localStorage.setItem('calRidePhoto', photoUrl);
+          } else {
+            setUserPhoto(null);
+            localStorage.removeItem('calRidePhoto');
+          }
+        })
+        .catch(err => console.error('Error fetching profile photo in header:', err));
+    }
+  }, [userName]);
+
   // Fetch active announcements for scrolling top banner
   const loadAnnouncements = () => {
     fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/configurations`)
@@ -313,7 +334,12 @@ const Header = () => {
           </button>
 
           {/* Logo */}
-          <div className="header-logo">
+          <div 
+            className="header-logo" 
+            onClick={() => navigate('/onemile')} 
+            style={{ cursor: 'pointer' }}
+            title="View OneMile Subscription"
+          >
             one<span style={{ color: 'var(--accent-yellow)' }}>mile</span>
           </div>
 
