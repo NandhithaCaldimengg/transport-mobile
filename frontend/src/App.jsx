@@ -10,7 +10,7 @@ import Landing from './pages/Landing';
 import Login from './pages/Login';
 import { MODULE_REGISTRY, loadPrefsForType, roleToType } from './modules';
 import { Car, Clock, ArrowRight, X } from 'lucide-react';
-
+//host1
 const isAdminRole = (role) => {
   if (!role) return false;
   const r = role.toLowerCase();

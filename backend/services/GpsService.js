@@ -3,6 +3,10 @@
  * A provider-agnostic service for retrieving coordinates from various GPS Providers.
  * Supports: FleetX, LocoNav, Wialon, Geotab, Custom API.
  */
+
+
+
+
 class GpsService {
   /**
    * Fetches latest vehicle location from the specified GPS provider

@@ -9,6 +9,9 @@ const defaultVehicles = [
   { id: 'luxury', name: 'Luxury SUV', price: 120, icon: '🚙', description: 'Arrive in style and comfort', seats: 4, luggage: 3 }
 ];
 
+
+
+
 const BookingWidget = ({ onClose }) => {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
