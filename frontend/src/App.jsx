@@ -61,6 +61,9 @@ const AppContent = () => {
     }
   };
 
+
+
+  
   const [bookingDetails, setBookingDetails] = useState({
     departure: '',
     destination: '',
