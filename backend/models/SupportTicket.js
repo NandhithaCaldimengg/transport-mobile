@@ -13,6 +13,10 @@ const supportTicketSchema = new mongoose.Schema({
     required: true,
     default: 'ems_transport'
   },
+  emsTenantId: {
+    type: String,
+    default: ''
+  },
   ticketId: {
     type: String,
     required: true,

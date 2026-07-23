@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Search, Trash2, Edit3, Phone, Mail, FileText, User, Lock, Key, X, Check, Loader2, Car } from 'lucide-react';
+import { Plus, Search, Trash2, Edit3, Phone, Mail, FileText, User, Lock, Key, X, Check, Loader2, Car, Eye, EyeOff } from 'lucide-react';
 
 const API = `${window.API_BASE_URL || 'http://localhost:5004'}/api/drivers`;
 const VEHICLES_API = `${window.API_BASE_URL || 'http://localhost:5004'}/api/vehicles`;
@@ -10,6 +10,7 @@ const TransportPersonnel = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [assignmentFilter, setAssignmentFilter] = useState('all');
+  const [showPassword, setShowPassword] = useState(false);
 
   // Form states
   const [showModal, setShowModal] = useState(false);
@@ -67,6 +68,7 @@ const TransportPersonnel = () => {
     setUsername('');
     setPassword('');
     setFormError('');
+    setShowPassword(false);
     setShowModal(true);
   };
 
@@ -80,6 +82,7 @@ const TransportPersonnel = () => {
     setUsername(driver.username);
     setPassword(driver.password);
     setFormError('');
+    setShowPassword(false);
     setShowModal(true);
   };
 
@@ -324,15 +327,7 @@ const TransportPersonnel = () => {
                 <input type="text" value={licenseNumber} onChange={e => setLicenseNumber(e.target.value)} required style={{ width: '100%', padding: '0.6rem', border: '1px solid #d1d5db', borderRadius: '8px' }} />
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 'bold', marginBottom: '0.35rem' }}>Assigned Vehicle</label>
-                <select value={vehicleId} onChange={e => setVehicleId(e.target.value)} style={{ width: '100%', padding: '0.6rem', border: '1px solid #d1d5db', borderRadius: '8px' }}>
-                  <option value="">No Vehicle Assigned</option>
-                  {vehicles.map(v => (
-                    <option key={v._id} value={v._id}>{v.name} {v.plateNumber ? `(${v.plateNumber})` : ''}</option>
-                  ))}
-                </select>
-              </div>
+
 
               <div style={{ borderTop: '1px solid #f3f4f6', paddingTop: '1rem', marginTop: '0.5rem' }}>
                 <h4 style={{ margin: '0 0 1rem', fontSize: '0.95rem' }}>Login Credentials</h4>
@@ -343,7 +338,22 @@ const TransportPersonnel = () => {
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 'bold', marginBottom: '0.35rem' }}>Password *</label>
-                    <input type="password" value={password} onChange={e => setPassword(e.target.value)} required style={{ width: '100%', padding: '0.6rem', border: '1px solid #d1d5db', borderRadius: '8px' }} />
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={e => setPassword(e.target.value)}
+                        required
+                        style={{ width: '100%', padding: '0.6rem 2.2rem 0.6rem 0.6rem', border: '1px solid #d1d5db', borderRadius: '8px', boxSizing: 'border-box' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                      >
+                        {showPassword ? <EyeOff size={16} color="#6b7280" /> : <Eye size={16} color="#6b7280" />}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

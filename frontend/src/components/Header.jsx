@@ -1,17 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { User, LogOut, ChevronDown, Settings as SettingsIcon, Bell, Menu, X, Megaphone, HelpCircle } from 'lucide-react';
-import { MODULE_REGISTRY, loadPrefsForType } from '../modules';
+import { MODULE_REGISTRY, loadPrefsForType, roleToType } from '../modules';
 
 // ── Shorthand: is module visible? ─────────────────────────────────
 const vis = (prefs, key) => prefs[key]?.visible ?? true;
 
 const loadPrefs = () => {
   const role = sessionStorage.getItem('calRideUserRole') || 'passenger';
-  let type = 'employee';
-  if (role === 'vendor') type = 'vendor';
-  else if (role === 'driver') type = 'driver';
+  const type = roleToType(role);
   return loadPrefsForType(type);
+};
+
+const isAdminRole = (role) => {
+  if (!role) return false;
+  const r = role.toLowerCase();
+  return ['superadmin', 'organization owner', 'owner', 'admin', 'companyadmin'].includes(r);
 };
 
 const Header = () => {
@@ -157,13 +161,21 @@ const Header = () => {
 
   useEffect(() => {
     const username = sessionStorage.getItem('calRideUser');
+    const tenant = sessionStorage.getItem('calRideUserTenant');
     if (username) {
-      fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/user-role/${username}`)
+      const url = tenant
+        ? `${window.API_BASE_URL || 'http://localhost:5004'}/api/user-role/${username}?tenant=${tenant}`
+        : `${window.API_BASE_URL || 'http://localhost:5004'}/api/user-role/${username}`;
+      fetch(url)
         .then(res => res.json())
         .then(data => {
           if (data.role) {
             sessionStorage.setItem('calRideUserRole', data.role);
             setUserRole(data.role);
+          }
+          if (data.name) {
+            sessionStorage.setItem('calRideUserName', data.name);
+            setUserName(data.name);
           }
         })
         .catch(err => console.error('Error fetching role in header:', err));
@@ -173,13 +185,30 @@ const Header = () => {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const userFromUrl = params.get('user');
+    const tenantFromUrl = params.get('tenant');
+
+    if (tenantFromUrl) {
+      sessionStorage.setItem('calRideUserTenant', tenantFromUrl);
+    }
 
     if (userFromUrl) {
-      setUserName(userFromUrl);
+      const prevUser = sessionStorage.getItem('calRideUser');
+      if (prevUser && prevUser !== userFromUrl) {
+        sessionStorage.removeItem('calRideUserName');
+        setUserName(userFromUrl);
+      } else {
+        const storedName = sessionStorage.getItem('calRideUserName');
+        setUserName(storedName || userFromUrl);
+      }
       sessionStorage.setItem('calRideUser', userFromUrl);
     } else {
+      const storedName = sessionStorage.getItem('calRideUserName');
       const storedUser = sessionStorage.getItem('calRideUser');
-      if (storedUser) setUserName(storedUser);
+      if (storedName) {
+        setUserName(storedName);
+      } else if (storedUser) {
+        setUserName(storedUser);
+      }
     }
 
     const storedPhoto = localStorage.getItem('calRidePhoto');
@@ -238,12 +267,14 @@ const Header = () => {
   }, [location.pathname]);
 
   const displayName = (() => {
-    const n = userName.includes('@') ? userName.split('@')[0] : userName.split(' ')[0];
+    const storedName = sessionStorage.getItem('calRideUserName');
+    if (storedName) return storedName;
+    const n = userName.includes('@') ? userName.split('@')[0] : userName;
     return n.charAt(0).toUpperCase() + n.slice(1);
   })();
 
   // Nav modules: only those with inNav:true, visible in prefs
-  const isSuperAdmin = userRole === 'superadmin';
+  const isSuperAdmin = isAdminRole(userRole);
 
   const navModules = MODULE_REGISTRY.filter(
     (m) => m.inNav && (isSuperAdmin ? true : vis(prefs, m.key))

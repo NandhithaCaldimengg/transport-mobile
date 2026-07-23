@@ -107,33 +107,14 @@ const CategoryRow = ({ category, vehicles, isVendor, onDelete }) => {
 
 // ── Add Vehicle Modal ──────────────────────────────────────────────
 const makeEmptyForm = (categories) => ({
-  name: '', category: categories[0] || 'Cabs', description: '', seats: 4, luggage: 2, price: '', plateNumber: '', image: '',
-  customSeats: []
+  name: '', category: categories[0] || 'Cabs', description: '', seats: 4, luggage: 2, price: '', plateNumber: '', image: ''
 });
 
 const AddVehicleModal = ({ onClose, onSave, saving, categories }) => {
   const [form, setForm] = useState(makeEmptyForm(categories));
   const [err, setErr]   = useState('');
 
-  const [seatLabel, setSeatLabel] = useState('');
-  const [seatRow, setSeatRow]     = useState('Row 1');
-  const [seatPos, setSeatPos]     = useState('Left');
-
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-
-  const handleAddCustomSeat = () => {
-    if (!seatLabel.trim()) return;
-    const newSeatObj = {
-      id: String(Date.now()),
-      label: seatLabel.trim(),
-      row: seatRow.trim() || 'Row 1',
-      position: seatPos
-    };
-    const updated = [...(form.customSeats || []), newSeatObj];
-    set('customSeats', updated);
-    set('seats', updated.length);
-    setSeatLabel('');
-  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -141,7 +122,7 @@ const AddVehicleModal = ({ onClose, onSave, saving, categories }) => {
     setErr('');
     onSave({
       ...form,
-      seats:   (form.customSeats || []).length || Number(form.seats || 0),
+      seats:   Number(form.seats || 0),
       luggage: Number(form.luggage || 0),
       price:   Number(form.price || 0),
     });
@@ -160,26 +141,38 @@ const AddVehicleModal = ({ onClose, onSave, saving, categories }) => {
     </div>
   );
 
-  // Extract unique rows present in customSeats
-  const customRows = Array.from(new Set((form.customSeats || []).map(s => s.row)));
-
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-      <div style={{ background: 'white', borderRadius: '20px', width: '100%', maxWidth: '760px', maxHeight: '90vh', overflowY: 'auto', padding: '2.5rem', boxShadow: '0 25px 70px rgba(0,0,0,0.3)', animation: 'fadeUp 0.25s ease' }} className="no-scrollbar">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '1rem' }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: '1.35rem', fontWeight: '800', color: '#111827' }}>Add New Vehicle</h3>
-            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.85rem', color: '#6b7280' }}>Enter vehicle details and create your custom seating layout step by step.</p>
-          </div>
-          <button onClick={onClose} style={{ background: '#f3f4f6', border: 'none', borderRadius: '50%', width: '36px', height: '36px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <X size={18} color="#374151" />
+    <div style={{
+      position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+      background: 'rgba(15, 23, 42, 0.45)', backdropFilter: 'blur(4px)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+      padding: '1.5rem'
+    }}>
+      <div style={{
+        background: 'white', borderRadius: '20px', width: '100%', maxWidth: '480px',
+        padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem',
+        animation: 'fadeUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+        boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)',
+        position: 'relative'
+      }}>
+        {/* Header */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem' }}>
+          <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: '800', color: '#0f172a' }}>Add New Vehicle</h3>
+          <button
+            onClick={onClose}
+            style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0.25rem', borderRadius: '50%' }}
+            onMouseOver={(e) => e.currentTarget.style.background = '#f1f5f9'}
+            onMouseOut={(e) => e.currentTarget.style.background = 'none'}
+          >
+            <X size={20} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          {/* Category */}
+        {/* Form */}
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', overflowY: 'auto', maxHeight: '70vh', paddingRight: '4px' }}>
+          {/* Category Dropdown */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-            <label style={{ fontSize: '0.82rem', fontWeight: '700', color: '#374151' }}>Category</label>
+            <label style={{ fontSize: '0.82rem', fontWeight: '700', color: '#374151' }}>Category *</label>
             <select
               value={form.category}
               onChange={(e) => set('category', e.target.value)}
@@ -196,16 +189,15 @@ const AddVehicleModal = ({ onClose, onSave, saving, categories }) => {
               <label style={{ fontSize: '0.82rem', fontWeight: '700', color: '#374151' }}>Total Seats</label>
               <input
                 type="number"
-                disabled={(form.customSeats || []).length > 0}
-                value={(form.customSeats || []).length || form.seats}
+                value={form.seats}
                 onChange={(e) => set('seats', Math.max(1, Number(e.target.value)))}
                 style={{
+                  width: '100%',
                   padding: '0.65rem 0.85rem',
                   border: '1px solid #cbd5e1',
                   borderRadius: '10px',
                   fontSize: '0.9rem',
                   outline: 'none',
-                  background: (form.customSeats || []).length > 0 ? '#f9fafb' : '#ffffff',
                   fontWeight: '800',
                   color: '#2563eb'
                 }}
@@ -227,188 +219,6 @@ const AddVehicleModal = ({ onClose, onSave, saving, categories }) => {
               placeholder="Brief description of the vehicle..."
               style={{ padding: '0.65rem 0.85rem', border: '1px solid #d1d5db', borderRadius: '10px', fontSize: '0.9rem', resize: 'vertical', outline: 'none' }}
             />
-          </div>
-
-          {/* Seat Layout Creator Section */}
-          <div style={{ marginTop: '0.75rem', borderTop: '1px solid #e5e7eb', paddingTop: '1rem' }}>
-            <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '1rem', color: '#111827', fontWeight: '800' }}>
-              Seat Layout
-            </h4>
-
-            {/* Input Form for adding individual seat */}
-            <div style={{ background: '#f9fafb', padding: '1rem', borderRadius: '12px', border: '1px solid #e5e7eb', marginBottom: '1.25rem' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 1.5fr auto', gap: '0.75rem', alignItems: 'end' }}>
-                <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: '700', color: '#374151', display: 'block', marginBottom: '0.25rem' }}>Seat Number</label>
-                  <input
-                    type="text"
-                    value={seatLabel}
-                    onChange={(e) => setSeatLabel(e.target.value)}
-                    placeholder="e.g. 01, 02"
-                    style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', outline: 'none', background: 'white' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: '700', color: '#374151', display: 'block', marginBottom: '0.25rem' }}>Row</label>
-                  <input
-                    type="text"
-                    value={seatRow}
-                    onChange={(e) => setSeatRow(e.target.value)}
-                    placeholder="e.g. Row 1, Row 2"
-                    style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', outline: 'none', background: 'white' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: '700', color: '#374151', display: 'block', marginBottom: '0.25rem' }}>Position</label>
-                  <select
-                    value={seatPos}
-                    onChange={(e) => setSeatPos(e.target.value)}
-                    style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', outline: 'none', background: 'white' }}
-                  >
-                    <option value="Left">Left</option>
-                    <option value="Center">Center</option>
-                    <option value="Right">Right</option>
-                  </select>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleAddCustomSeat}
-                  style={{ background: '#374151', color: 'white', border: 'none', padding: '0.6rem 1.1rem', borderRadius: '8px', fontSize: '0.88rem', fontWeight: '700', cursor: 'pointer' }}
-                >
-                  + Add Seat
-                </button>
-              </div>
-            </div>
-
-            {/* SEATING BLUEPRINT BOX */}
-            <div style={{
-              background: '#ffffff',
-              borderRadius: '14px',
-              border: '1px solid #e5e7eb',
-              padding: '1.25rem',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.02)'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.5rem' }}>
-                <span style={{ fontSize: '0.88rem', fontWeight: '800', color: '#111827' }}>Vehicle Seating</span>
-                <span style={{ fontSize: '0.78rem', fontWeight: '700', color: '#4b5563', background: '#f3f4f6', padding: '0.2rem 0.6rem', borderRadius: '6px' }}>
-                  Total: {(form.customSeats || []).length} Seats
-                </span>
-              </div>
-
-
-
-              {/* Column Headers */}
-              <div style={{ display: 'grid', gridTemplateColumns: '70px repeat(3, minmax(80px, 110px))', gap: '0.85rem', fontSize: '0.7rem', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', marginBottom: '0.75rem' }}>
-                <div>Row</div>
-                <div>Left</div>
-                <div>Center</div>
-                <div>Right</div>
-              </div>
-
-              {/* Seats Layout Structure */}
-              {(!form.customSeats || form.customSeats.length === 0) ? (
-                <div style={{ padding: '1.25rem 1rem', background: '#fafafa', borderRadius: '10px', color: '#94a3b8', fontSize: '0.85rem' }}>
-                  {/* Fixed Driver Seat on Right side in Empty Floorplan */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '70px repeat(3, minmax(80px, 110px))', gap: '0.85rem', alignItems: 'center' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#475569' }}>Row 1</div>
-                    <div />
-                    <div />
-                    <div style={{ minHeight: '36px', display: 'flex', alignItems: 'center' }}>
-                      <div style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '0.35rem 0.65rem', display: 'inline-flex', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155' }}>Driver</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div style={{ marginTop: '0.85rem', fontSize: '0.78rem', color: '#94a3b8' }}>
-                    Enter seat details above to add passenger seats.
-                  </div>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                  {customRows.map((r, rIdx) => {
-                    const rowSeats = (form.customSeats || []).filter(s => s.row === r);
-                    const isFirstRow = rIdx === 0;
-                    return (
-                      <div key={r} style={{ display: 'grid', gridTemplateColumns: '70px repeat(3, minmax(80px, 110px))', gap: '0.85rem', alignItems: 'center' }}>
-                        {/* Row Label on the side */}
-                        <div style={{ fontSize: '0.75rem', fontWeight: '800', color: '#475569' }}>{r}</div>
-
-                        {/* Left, Center, Right columns */}
-                        {['Left', 'Center', 'Right'].map((pos) => {
-                          const posSeats = rowSeats.filter(s => s.position === pos);
-                          const isDriverPos = isFirstRow && pos === 'Right';
-                          return (
-                            <div key={pos} style={{ minHeight: '36px', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
-                              {isDriverPos && (
-                                <div title="Driver Seat (Fixed)" style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '0.35rem 0.65rem', display: 'inline-flex', alignItems: 'center' }}>
-                                  <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155' }}>Driver</span>
-                                </div>
-                              )}
-                              {posSeats.map((s) => (
-                                <div
-                                  key={s.id}
-                                  title={`Seat ${s.label}`}
-                                  style={{
-                                    background: '#ffffff',
-                                    border: '1px solid #cbd5e1',
-                                    borderRadius: '8px',
-                                    padding: '0.35rem 0.65rem',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    position: 'relative',
-                                    boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-                                  }}
-                                >
-                                  <span style={{ fontSize: '0.78rem', fontWeight: '700', color: '#374151' }}>{s.label}</span>
-
-                                  {/* Small Cancel ✕ Badge at Top Right Corner */}
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const filtered = (form.customSeats || []).filter(x => x.id !== s.id);
-                                      set('customSeats', filtered);
-                                      set('seats', filtered.length);
-                                    }}
-                                    style={{
-                                      position: 'absolute',
-                                      top: '-6px',
-                                      right: '-6px',
-                                      background: '#9ca3af',
-                                      color: 'white',
-                                      border: 'none',
-                                      borderRadius: '50%',
-                                      width: '15px',
-                                      height: '15px',
-                                      fontSize: '9px',
-                                      fontWeight: 'bold',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      cursor: 'pointer',
-                                      padding: 0,
-                                      boxShadow: '0 1px 3px rgba(0,0,0,0.15)',
-                                      transition: 'background 0.15s'
-                                    }}
-                                    onMouseOver={(e) => e.currentTarget.style.background = '#6b7280'}
-                                    onMouseOut={(e) => e.currentTarget.style.background = '#9ca3af'}
-                                    title="Remove Seat"
-                                  >
-                                    ✕
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
           </div>
 
           {err && (
@@ -472,9 +282,12 @@ const Vehicles = () => {
   // ── Fetch categories from DB ───────────────────────────────────
   const fetchCategories = async () => {
     try {
-      const res = await fetch(CATEGORIES_API);
+      const url = (isVendor || isDriver) && vendorId ? `${CATEGORIES_API}?vendorId=${vendorId}` : CATEGORIES_API;
+      const res = await fetch(url);
       const data = await res.json();
-      if (data.categories && Array.isArray(data.categories)) {
+      if (Array.isArray(data)) {
+        setCategories(data.map(c => c.name));
+      } else if (data.categories && Array.isArray(data.categories)) {
         setCategories(data.categories);
       }
     } catch {
@@ -482,7 +295,7 @@ const Vehicles = () => {
     }
   };
 
-  useEffect(() => { fetchVehicles(); fetchCategories(); }, []);
+  useEffect(() => { fetchVehicles(); fetchCategories(); }, [vendorId]);
 
   // ── Add vehicle ────────────────────────────────────────────────
   const handleAdd = async (formData) => {

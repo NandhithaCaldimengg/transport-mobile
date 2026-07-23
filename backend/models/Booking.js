@@ -6,6 +6,10 @@ const bookingSchema = new mongoose.Schema({
     required: true,
     default: 'ems_transport'
   },
+  emsTenantId: {
+    type: String,
+    default: ''
+  },
   bookingId: {
     type: String,
     unique: true

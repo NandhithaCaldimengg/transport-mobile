@@ -7,6 +7,26 @@ window.API_BASE_URL = window.location.hostname === 'localhost'
   ? 'http://localhost:5004' 
   : `${window.location.protocol}//${window.location.hostname}:5004`;
 
+// Intercept all fetch requests to inject the current organization's tenant ID
+const originalFetch = window.fetch;
+window.fetch = function(url, options = {}) {
+  const isBackend = typeof url === 'string' && (url.includes('5004') || url.startsWith('/api'));
+  if (isBackend) {
+    const tenant = sessionStorage.getItem('calRideUserTenant');
+    if (tenant) {
+      if (!options.headers) {
+        options.headers = {};
+      }
+      if (options.headers instanceof Headers) {
+        options.headers.set('x-tenant-id', tenant);
+      } else {
+        options.headers['x-tenant-id'] = tenant;
+      }
+    }
+  }
+  return originalFetch(url, options);
+};
+
 // Apply dark mode on application startup
 if (localStorage.getItem('calRideDarkMode') === 'true') {
   document.body.classList.add('dark-mode');

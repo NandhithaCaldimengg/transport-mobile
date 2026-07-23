@@ -631,8 +631,8 @@ const Dashboard = () => {
                             <span>{b.passengerName || 'Employee'}</span>
                             <span style={{
                               fontSize: '0.68rem',
-                              color: b.passengerRole === 'superadmin' ? '#7c3aed' : b.passengerRole === 'manager' ? '#2563eb' : '#4b5563',
-                              background: b.passengerRole === 'superadmin' ? '#f5f3ff' : b.passengerRole === 'manager' ? '#eff6ff' : '#f3f4f6',
+                              color: ['superadmin', 'organization owner', 'owner', 'admin', 'companyadmin'].includes((b.passengerRole || '').toLowerCase()) ? '#7c3aed' : b.passengerRole === 'manager' ? '#2563eb' : '#4b5563',
+                              background: ['superadmin', 'organization owner', 'owner', 'admin', 'companyadmin'].includes((b.passengerRole || '').toLowerCase()) ? '#f5f3ff' : b.passengerRole === 'manager' ? '#eff6ff' : '#f3f4f6',
                               padding: '0.1rem 0.4rem',
                               borderRadius: '4px',
                               fontWeight: '700',

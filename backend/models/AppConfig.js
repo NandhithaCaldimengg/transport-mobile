@@ -36,8 +36,11 @@ const appConfigSchema = new mongoose.Schema({
   tenant: {
     type: String,
     required: true,
-    default: 'ems_transport',
-    unique: true
+    default: 'ems_transport'
+  },
+  emsTenantId: {
+    type: String,
+    default: ''
   },
   supportEmail: {
     type: String,
@@ -51,5 +54,7 @@ const appConfigSchema = new mongoose.Schema({
   announcements: [announcementSchema],
   rules: [ruleSchema]
 }, { timestamps: true });
+
+appConfigSchema.index({ tenant: 1, emsTenantId: 1 }, { unique: true });
 
 module.exports = mongoose.model('AppConfig', appConfigSchema);

@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
   Settings as SettingsIcon, X, CreditCard, Car, Briefcase, Eye,
-  User, Calendar, MapPin, Users, ChevronRight, ArrowLeft, Trash2, Plus, Mail, Save,
+  User, Calendar, MapPin, Users, ChevronRight, ArrowLeft, Trash2, Plus, Mail, Save, Shield,
 } from 'lucide-react';
-import { MODULE_REGISTRY, loadPrefsForType, savePrefsForType } from '../modules';
+import { MODULE_REGISTRY, loadPrefsForType, savePrefsForType, roleToType } from '../modules';
 
 // MODULE_LIST is now driven by MODULE_REGISTRY (imported from modules.js)
 // Adding a new module there auto-adds its toggle row here.
@@ -553,6 +553,10 @@ const Settings = () => {
       accent = '#10b981';
       Icon   = User;
       title  = 'Fleet Personnel';
+    } else if (type === 'transport_executive') {
+      accent = '#8b5cf6';
+      Icon   = Shield;
+      title  = 'Transport Executive';
     }
 
     return (
@@ -618,12 +622,10 @@ const Settings = () => {
         {/* ── Main circles ─────────────────────────────────────── */}
         {!activePanel && (() => {
           const activeRole = sessionStorage.getItem('calRideUserRole') || 'passenger';
-          let activeType = 'employee';
-          if (activeRole === 'vendor') activeType = 'vendor';
-          else if (activeRole === 'driver') activeType = 'driver';
+          const activeType = roleToType(activeRole);
           const activePrefs = getPrefs(activeType);
           
-          const isSuper = activeRole === 'superadmin';
+          const isSuper = ['superadmin', 'organization owner', 'owner', 'admin', 'companyadmin'].includes(activeRole.toLowerCase());
           const showSupportMail = isSuper || activePrefs['pref_supportEmail']?.visible !== false;
           const showAssoc = isSuper || activePrefs['pref_transportAssociate']?.visible !== false;
           const showApp = isSuper || activePrefs['pref_appearance']?.visible !== false;
@@ -655,9 +657,10 @@ const Settings = () => {
               Select a user type to configure which modules are visible and how they can be accessed.
             </p>
             <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-              {renderTypeCard('employee', 'Employees', Users,     '#3b82f6')}
-              {renderTypeCard('vendor',   'Vendors',   Briefcase, '#d97706')}
-              {renderTypeCard('driver',   'Fleet Personnel', User, '#10b981')}
+              {renderTypeCard('employee',            'Employees',           Users,     '#3b82f6')}
+              {renderTypeCard('vendor',              'Vendors',             Briefcase, '#d97706')}
+              {renderTypeCard('driver',              'Fleet Personnel',     User,      '#10b981')}
+              {renderTypeCard('transport_executive', 'Transport Executive', Shield,    '#8b5cf6')}
             </div>
           </Panel>
         )}

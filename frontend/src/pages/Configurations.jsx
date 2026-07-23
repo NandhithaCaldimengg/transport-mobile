@@ -108,7 +108,7 @@ const Configurations = () => {
 
   const updateFareField = (index, field, value) => {
     const updated = [...fares];
-    updated[index][field] = parseFloat(value) || 0;
+    updated[index][field] = value === '' ? '' : (parseFloat(value) || 0);
     setFares(updated);
   };
 
@@ -117,7 +117,7 @@ const Configurations = () => {
     if (!updated[fareIndex].roleDiscounts) {
       updated[fareIndex].roleDiscounts = { employee: 0, manager: 0, superadmin: 0, driver: 0, vendor: 0 };
     }
-    updated[fareIndex].roleDiscounts[role] = parseFloat(value) || 0;
+    updated[fareIndex].roleDiscounts[role] = value === '' ? '' : (parseFloat(value) || 0);
     setFares(updated);
   };
 

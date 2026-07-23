@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   HelpCircle, Plus, LifeBuoy, MessageSquare, ShieldAlert, AlertTriangle,
-  CheckCircle2, Clock, Send, ChevronRight, User, Tag, Loader2, ArrowLeft
+  CheckCircle2, Clock, Send, ChevronRight, User, Tag, Loader2, ArrowLeft, Info
 } from 'lucide-react';
 
 const API = `${window.API_BASE_URL || 'http://localhost:5004'}/api/support-tickets`;
@@ -9,8 +9,7 @@ const API = `${window.API_BASE_URL || 'http://localhost:5004'}/api/support-ticke
 const SupportTickets = () => {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('all');
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [activeMainTab, setActiveMainTab] = useState('raise'); // 'raise' or 'history'
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [replyText, setReplyText] = useState('');
   const [submittingReply, setSubmittingReply] = useState(false);
@@ -72,11 +71,13 @@ const SupportTickets = () => {
       });
       if (res.ok) {
         showToast('Ticket submitted successfully!');
-        setShowCreateModal(false);
         setSubject('');
         setBookingId('');
         setDescription('');
-        fetchTickets();
+        setCategory('Support Ticket');
+        setPriority('Medium');
+        await fetchTickets();
+        setActiveMainTab('history');
       }
     } catch (err) {
       showToast('Failed to submit ticket', 'error');
@@ -100,7 +101,7 @@ const SupportTickets = () => {
       });
       if (res.ok) {
         const data = await res.json();
-        setSelectedTicket(data.ticket);
+        setSelectedTicket(data);
         setReplyText('');
         showToast('Reply added to ticket');
         fetchTickets();
@@ -121,9 +122,7 @@ const SupportTickets = () => {
       });
       if (res.ok) {
         const data = await res.json();
-        if (selectedTicket && selectedTicket._id === ticketId) {
-          setSelectedTicket(data.ticket);
-        }
+        setSelectedTicket(data);
         showToast(`Ticket status updated to ${status}`);
         fetchTickets();
       }
@@ -131,13 +130,6 @@ const SupportTickets = () => {
       showToast('Error updating status', 'error');
     }
   };
-
-  const filteredTickets = tickets.filter(t => {
-    if (activeTab === 'open') return t.status === 'Open' || t.status === 'In Progress';
-    if (activeTab === 'resolved') return t.status === 'Resolved' || t.status === 'Closed';
-    if (activeTab === 'compliance') return t.category === 'Compliance & Safety';
-    return true;
-  });
 
   const getPriorityBadge = (p) => {
     if (p === 'Urgent') return { bg: '#fef2f2', color: '#dc2626', border: '#fca5a5' };
@@ -152,6 +144,8 @@ const SupportTickets = () => {
     if (s === 'Closed') return { bg: '#f3f4f6', color: '#6b7280' };
     return { bg: '#fef3c7', color: '#b45309' };
   };
+
+  const isAdminOrExec = ['admin', 'owner', 'transport_executive', 'superadmin', 'organisation owner', 'organization owner'].includes(String(userRole).toLowerCase());
 
   return (
     <div style={{ width: '100%', maxWidth: '100%', margin: '0 auto', paddingBottom: '3rem' }}>
@@ -173,26 +167,15 @@ const SupportTickets = () => {
       )}
 
       {/* Header Banner */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h2 style={{ fontSize: '1.75rem', fontWeight: '800', margin: '0 0 0.4rem 0', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <HelpCircle size={28} color="#fbbf24" /> Raise Ticket & Support Portal
+            <HelpCircle size={28} color="#fbbf24" /> Complaint & Support Portal
           </h2>
           <p style={{ margin: 0, color: '#6b7280', fontSize: '0.95rem' }}>
-            Submit queries, compliance reports, feedback, or request assistance from support.
+            Raise issues, submit compliance feedback, or track your support history.
           </p>
         </div>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          style={{
-            background: '#111827', color: 'white', border: 'none',
-            padding: '0.75rem 1.5rem', borderRadius: '12px', fontWeight: '800',
-            fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem',
-            boxShadow: '0 4px 14px rgba(0,0,0,0.15)'
-          }}
-        >
-          <Plus size={18} /> Raise New Ticket
-        </button>
       </div>
 
       {/* TICKET DETAIL VIEW */}
@@ -202,7 +185,7 @@ const SupportTickets = () => {
             onClick={() => setSelectedTicket(null)}
             style={{ background: '#f3f4f6', border: 'none', padding: '0.45rem 0.85rem', borderRadius: '8px', fontWeight: '700', fontSize: '0.82rem', cursor: 'pointer', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#4b5563' }}
           >
-            <ArrowLeft size={16} /> Back to All Tickets
+            <ArrowLeft size={16} /> Back to History
           </button>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid #e5e7eb', paddingBottom: '1.25rem', marginBottom: '1.5rem' }}>
@@ -223,24 +206,26 @@ const SupportTickets = () => {
               </div>
             </div>
 
-            {/* Admin / Vendor Status Controls */}
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: '700', color: '#6b7280' }}>Status:</span>
-              {['Open', 'In Progress', 'Resolved', 'Closed'].map((s) => (
-                <button
-                  key={s}
-                  onClick={() => handleUpdateStatus(selectedTicket._id, s)}
-                  style={{
-                    background: selectedTicket.status === s ? '#111827' : '#f3f4f6',
-                    color: selectedTicket.status === s ? 'white' : '#4b5563',
-                    border: 'none', padding: '0.35rem 0.75rem', borderRadius: '6px',
-                    fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer'
-                  }}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
+            {/* Admin / Executive Status Controls */}
+            {isAdminOrExec && (
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <span style={{ fontSize: '0.8rem', fontWeight: '700', color: '#6b7280' }}>Status:</span>
+                {['Open', 'In Progress', 'Resolved', 'Closed'].map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => handleUpdateStatus(selectedTicket._id, s)}
+                    style={{
+                      background: selectedTicket.status === s ? '#111827' : '#f3f4f6',
+                      color: selectedTicket.status === s ? 'white' : '#4b5563',
+                      border: 'none', padding: '0.35rem 0.75rem', borderRadius: '6px',
+                      fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer'
+                    }}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Ticket Original Description */}
@@ -305,22 +290,20 @@ const SupportTickets = () => {
       ) : (
         <>
           {/* Tabs */}
-          <div style={{ display: 'flex', gap: '1rem', borderBottom: '2px solid #e5e7eb', marginBottom: '2rem' }}>
+          <div style={{ display: 'flex', gap: '1rem', borderBottom: '2px solid #e5e7eb', marginBottom: '2.5rem' }}>
             {[
-              { id: 'all', label: `All Tickets (${tickets.length})`, icon: LifeBuoy },
-              { id: 'open', label: `Open & Pending (${tickets.filter(t => t.status === 'Open' || t.status === 'In Progress').length})`, icon: Clock },
-              { id: 'compliance', label: `Compliance & Safety (${tickets.filter(t => t.category === 'Compliance & Safety').length})`, icon: ShieldAlert },
-              { id: 'resolved', label: `Resolved (${tickets.filter(t => t.status === 'Resolved' || t.status === 'Closed').length})`, icon: CheckCircle2 }
+              { id: 'raise', label: 'Raise Ticket', icon: Plus },
+              { id: 'history', label: `Ticket History (${tickets.length})`, icon: Clock }
             ].map((t) => {
               const Icon = t.icon;
-              const isActive = activeTab === t.id;
+              const isActive = activeMainTab === t.id;
               return (
                 <button
                   key={t.id}
-                  onClick={() => setActiveTab(t.id)}
+                  onClick={() => setActiveMainTab(t.id)}
                   style={{
                     background: 'none', border: 'none',
-                    padding: '0.85rem 1.25rem', fontSize: '0.95rem', fontWeight: '700',
+                    padding: '0.85rem 1.5rem', fontSize: '1rem', fontWeight: '800',
                     color: isActive ? '#111827' : '#6b7280',
                     borderBottom: isActive ? '3px solid #fbbf24' : '3px solid transparent',
                     cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem',
@@ -334,187 +317,169 @@ const SupportTickets = () => {
             })}
           </div>
 
-          {/* Ticket List */}
-          {loading ? (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '5rem 0', color: '#9ca3af' }}>
-              <Loader2 size={36} style={{ animation: 'spin 1s linear infinite', marginBottom: '1rem' }} />
-              <span>Loading tickets...</span>
-            </div>
-          ) : filteredTickets.length === 0 ? (
-            <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #e5e7eb', padding: '4rem 2rem', textAlign: 'center', color: '#9ca3af' }}>
-              <HelpCircle size={40} style={{ marginBottom: '0.75rem', color: '#d1d5db' }} />
-              <h3 style={{ margin: '0 0 0.4rem 0', color: '#374151' }}>No tickets found</h3>
-              <p style={{ margin: 0, fontSize: '0.85rem' }}>Click "Raise New Ticket" above to submit a query or report.</p>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {filteredTickets.map((t) => (
-                <div
-                  key={t._id}
-                  onClick={() => setSelectedTicket(t)}
-                  style={{
-                    background: 'white', borderRadius: '16px', border: '1px solid #e5e7eb',
-                    padding: '1.25rem 1.5rem', boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-                    display: 'flex', justifyContent: 'space-between', gap: '1.5rem', alignItems: 'center',
-                    cursor: 'pointer', transition: 'all 0.2s'
-                  }}
-                  onMouseOver={(e) => e.currentTarget.style.borderColor = '#fbbf24'}
-                  onMouseOut={(e) => e.currentTarget.style.borderColor = '#e5e7eb'}
-                >
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
-                      <span style={{ fontWeight: '800', fontSize: '0.78rem', color: '#6b7280' }}>{t.ticketId}</span>
-                      <span className="status-pill status-filtered" style={{ fontSize: '0.68rem', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
-                        {t.category}
-                      </span>
-                      <span className={`status-pill status-${t.priority.toLowerCase()}`} style={{ fontSize: '0.68rem', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
-                        {t.priority}
-                      </span>
-                      <span className={`status-pill status-${t.status.toLowerCase().replace(' ', '-')}`} style={{ fontSize: '0.68rem', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
-                        ● {t.status}
-                      </span>
-                    </div>
+          {/* TAB CONTENTS */}
+          {activeMainTab === 'raise' ? (
+            <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #e5e7eb', padding: '2.5rem', maxWidth: '650px', boxShadow: '0 4px 20px rgba(0,0,0,0.02)' }}>
+              <div style={{ marginBottom: '1.5rem' }}>
+                <h3 style={{ margin: '0 0 0.4rem 0', fontSize: '1.25rem', fontWeight: '850', color: '#111827' }}>
+                  Raise a New Support Ticket
+                </h3>
+                <p style={{ fontSize: '0.88rem', color: '#6b7280', margin: 0 }}>
+                  Fill out the form below. Our transport support team will review your ticket and reply as soon as possible.
+                </p>
+              </div>
 
-                    <h4 style={{ margin: '0 0 0.3rem 0', fontSize: '1.05rem', fontWeight: '800', color: '#111827' }}>{t.subject}</h4>
-                    <p style={{ margin: 0, fontSize: '0.85rem', color: '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '750px' }}>
-                      {t.description}
-                    </p>
-
-                    <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem', fontSize: '0.75rem', color: '#9ca3af' }}>
-                      <span>Submitted by {t.submittedBy}</span>
-                      <span>· {new Date(t.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
-                      {t.responses?.length > 0 && <span style={{ color: '#2563eb', fontWeight: '700' }}>💬 {t.responses.length} replies</span>}
-                    </div>
+              <form onSubmit={handleCreateTicket} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', color: '#374151', marginBottom: '0.4rem' }}>
+                      Category
+                    </label>
+                    <select
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', outline: 'none', background: 'white' }}
+                    >
+                      <option value="Support Ticket">🎟️ General Support Ticket</option>
+                      <option value="Feedback & Suggestion">💬 Feedback & Suggestion</option>
+                      <option value="Compliance & Safety">🛡️ Compliance & Safety Report</option>
+                      <option value="Incident Report">🚨 Incident & Emergency</option>
+                    </select>
                   </div>
 
-                  <ChevronRight size={20} color="#9ca3af" />
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', color: '#374151', marginBottom: '0.4rem' }}>
+                      Priority
+                    </label>
+                    <select
+                      value={priority}
+                      onChange={(e) => setPriority(e.target.value)}
+                      style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', outline: 'none', background: 'white' }}
+                    >
+                      <option value="Low">Low</option>
+                      <option value="Medium">Medium</option>
+                      <option value="High">High</option>
+                      <option value="Urgent">Urgent</option>
+                    </select>
+                  </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
 
-      {/* CREATE TICKET MODAL */}
-      {showCreateModal && (
-        <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 99999,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem'
-        }}>
-          <div style={{
-            background: 'white', borderRadius: '16px', padding: '2rem',
-            maxWidth: '520px', width: '100%', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)'
-          }}>
-            <h3 style={{ margin: '0 0 0.4rem 0', fontSize: '1.2rem', fontWeight: '800', color: '#111827' }}>
-              Raise Ticket / Feedback / Compliance
-            </h3>
-            <p style={{ fontSize: '0.82rem', color: '#6b7280', margin: '0 0 1.25rem 0' }}>
-              Submit your query, safety report, or suggestion directly to support.
-            </p>
-
-            <form onSubmit={handleCreateTicket} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: '#374151', marginBottom: '0.3rem' }}>
-                  Category
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '0.85rem', outline: 'none' }}
-                >
-                  <option value="Support Ticket">🎟️ General Support Ticket</option>
-                  <option value="Feedback & Suggestion">💬 Feedback & Suggestion</option>
-                  <option value="Compliance & Safety">🛡️ Compliance & Safety Report</option>
-                  <option value="Incident Report">🚨 Incident & Emergency</option>
-                </select>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: '#374151', marginBottom: '0.3rem' }}>
-                  Subject / Title *
-                </label>
-                <input
-                  type="text"
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  placeholder="Brief summary of your query or report"
-                  style={{ width: '100%', padding: '0.65rem 0.75rem', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '0.85rem', outline: 'none' }}
-                  required
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: '#374151', marginBottom: '0.3rem' }}>
-                    Priority
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', color: '#374151', marginBottom: '0.4rem' }}>
+                    Subject / Title *
                   </label>
-                  <select
-                    value={priority}
-                    onChange={(e) => setPriority(e.target.value)}
-                    style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '0.85rem', outline: 'none' }}
-                  >
-                    <option value="Low">Low</option>
-                    <option value="Medium">Medium</option>
-                    <option value="High">High</option>
-                    <option value="Urgent">Urgent</option>
-                  </select>
+                  <input
+                    type="text"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder="Provide a brief summary of the issue"
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', outline: 'none' }}
+                    required
+                  />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: '#374151', marginBottom: '0.3rem' }}>
-                    Booking Ref (Optional)
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', color: '#374151', marginBottom: '0.4rem' }}>
+                    Booking Reference ID (Optional)
                   </label>
                   <input
                     type="text"
                     value={bookingId}
                     onChange={(e) => setBookingId(e.target.value)}
-                    placeholder="e.g. CR-1092"
-                    style={{ width: '100%', padding: '0.65rem 0.75rem', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '0.85rem', outline: 'none' }}
+                    placeholder="e.g. BK-192837"
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', outline: 'none' }}
                   />
                 </div>
-              </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: '#374151', marginBottom: '0.3rem' }}>
-                  Detailed Description *
-                </label>
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Provide complete details about your issue, feedback, or compliance report..."
-                  rows={4}
-                  style={{ width: '100%', padding: '0.65rem 0.75rem', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '0.85rem', outline: 'none', resize: 'vertical' }}
-                  required
-                />
-              </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', color: '#374151', marginBottom: '0.4rem' }}>
+                    Detailed Description *
+                  </label>
+                  <textarea
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Describe your issue or feedback in detail..."
+                    rows={5}
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', outline: 'none', resize: 'vertical' }}
+                    required
+                  />
+                </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  style={{
-                    background: '#f3f4f6', color: '#4b5563', border: 'none',
-                    padding: '0.6rem 1.1rem', borderRadius: '8px', fontWeight: '700',
-                    fontSize: '0.82rem', cursor: 'pointer'
-                  }}
-                >
-                  Cancel
-                </button>
                 <button
                   type="submit"
                   disabled={submittingForm}
                   style={{
                     background: '#111827', color: 'white', border: 'none',
-                    padding: '0.6rem 1.4rem', borderRadius: '8px', fontWeight: '700',
-                    fontSize: '0.82rem', cursor: 'pointer'
+                    padding: '0.8rem 1.8rem', borderRadius: '10px', fontWeight: '800',
+                    fontSize: '0.92rem', cursor: submittingForm ? 'not-allowed' : 'pointer',
+                    alignSelf: 'flex-start', marginTop: '0.5rem', boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
                   }}
                 >
-                  {submittingForm ? 'Submitting...' : 'Submit Ticket'}
+                  {submittingForm ? 'Submitting...' : 'Submit Complaint'}
                 </button>
+              </form>
+            </div>
+          ) : (
+            /* HISTORY TAB */
+            loading ? (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '5rem 0', color: '#9ca3af' }}>
+                <Loader2 size={36} style={{ animation: 'spin 1s linear infinite', marginBottom: '1rem' }} />
+                <span>Loading support tickets...</span>
               </div>
-            </form>
-          </div>
-        </div>
+            ) : tickets.length === 0 ? (
+              <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #e5e7eb', padding: '5rem 2rem', textAlign: 'center', color: '#9ca3af' }}>
+                <HelpCircle size={44} style={{ marginBottom: '1rem', color: '#d1d5db' }} />
+                <h3 style={{ margin: '0 0 0.5rem 0', color: '#374151', fontWeight: '800' }}>No tickets raised yet</h3>
+                <p style={{ margin: 0, fontSize: '0.88rem' }}>Click the "Raise Ticket" tab above to submit your first complaint.</p>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {tickets.map((t) => (
+                  <div
+                    key={t._id}
+                    onClick={() => setSelectedTicket(t)}
+                    style={{
+                      background: 'white', borderRadius: '16px', border: '1px solid #e5e7eb',
+                      padding: '1.25rem 1.5rem', boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
+                      display: 'flex', justifyContent: 'space-between', gap: '1.5rem', alignItems: 'center',
+                      cursor: 'pointer', transition: 'all 0.2s'
+                    }}
+                    onMouseOver={(e) => e.currentTarget.style.borderColor = '#fbbf24'}
+                    onMouseOut={(e) => e.currentTarget.style.borderColor = '#e5e7eb'}
+                  >
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: '800', fontSize: '0.78rem', color: '#6b7280' }}>{t.ticketId}</span>
+                        <span className="status-pill status-filtered" style={{ fontSize: '0.68rem', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
+                          {t.category}
+                        </span>
+                        <span className={`status-pill status-${t.priority.toLowerCase()}`} style={{ fontSize: '0.68rem', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
+                          {t.priority}
+                        </span>
+                        <span className={`status-pill status-${t.status.toLowerCase().replace(' ', '-')}`} style={{ fontSize: '0.68rem', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
+                          ● {t.status}
+                        </span>
+                      </div>
+
+                      <h4 style={{ margin: '0 0 0.3rem 0', fontSize: '1.05rem', fontWeight: '800', color: '#111827' }}>{t.subject}</h4>
+                      <p style={{ margin: 0, fontSize: '0.85rem', color: '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '750px' }}>
+                        {t.description}
+                      </p>
+
+                      <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem', fontSize: '0.75rem', color: '#9ca3af' }}>
+                        <span>Submitted by {t.submittedBy}</span>
+                        <span>· {new Date(t.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                        {t.responses?.length > 0 && <span style={{ color: '#2563eb', fontWeight: '700' }}>💬 {t.responses.length} replies</span>}
+                      </div>
+                    </div>
+
+                    <ChevronRight size={20} color="#9ca3af" />
+                  </div>
+                ))}
+              </div>
+            )
+          )}
+        </>
       )}
     </div>
   );

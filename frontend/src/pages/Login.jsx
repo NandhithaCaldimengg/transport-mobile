@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Lock, Car, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { User, Lock, Car, Eye, EyeOff, AlertCircle, Building } from 'lucide-react';
 
 const Login = () => {
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [tenant, setTenant] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -27,16 +28,26 @@ const Login = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: username.trim(),
-          password: password
+          password: password,
+          tenant: tenant.trim() || undefined
         })
       });
 
       const data = await response.json();
 
       if (response.ok && data.success && data.user) {
-        sessionStorage.setItem('calRideUser', data.user.name);
+        sessionStorage.setItem('calRideUser', data.user.email || data.user.name);
+        sessionStorage.setItem('calRideUserName', data.user.name);
         sessionStorage.setItem('calRideUserRole', data.user.role);
         sessionStorage.setItem('calRideVendorId', data.user.id);
+        if (data.user.tenantId) {
+          sessionStorage.setItem('calRideUserTenant', data.user.tenantId);
+        } else if (tenant.trim()) {
+          sessionStorage.setItem('calRideUserTenant', tenant.trim());
+        } else {
+          sessionStorage.removeItem('calRideUserTenant');
+        }
+
         if (data.user.role === 'driver' && data.user.vendorId) {
           sessionStorage.setItem('calRideDriverVendorId', data.user.vendorId);
         } else {
@@ -201,6 +212,34 @@ const Login = () => {
         )}
 
         <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#4b5563' }}>
+              Organization Name
+            </label>
+            <div style={{ position: 'relative' }}>
+              <input
+                type="text"
+                required
+                placeholder="e.g. salesforce"
+                value={tenant}
+                onChange={(e) => setTenant(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '0.85rem 1rem 0.85rem 2.5rem',
+                  borderRadius: '12px',
+                  border: '1px solid var(--border-color, #e5e7eb)',
+                  fontSize: '0.95rem',
+                  background: '#ffffff',
+                  color: 'var(--text-dark, #111827)',
+                  boxSizing: 'border-box',
+                  outline: 'none',
+                  transition: 'border-color 0.2s, box-shadow 0.2s',
+                }}
+              />
+              <Building size={18} color="#9ca3af" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+            </div>
+          </div>
+
           <div>
             <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#4b5563' }}>
               Username or Email

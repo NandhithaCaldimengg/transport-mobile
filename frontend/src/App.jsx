@@ -8,8 +8,14 @@ import BookingWidget from './components/BookingWidget';
 import PlaceAutocomplete from './components/PlaceAutocomplete';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
-import { MODULE_REGISTRY, loadPrefsForType } from './modules';
+import { MODULE_REGISTRY, loadPrefsForType, roleToType } from './modules';
 import { Car, Clock, ArrowRight, X } from 'lucide-react';
+
+const isAdminRole = (role) => {
+  if (!role) return false;
+  const r = role.toLowerCase();
+  return ['superadmin', 'organization owner', 'owner', 'admin', 'companyadmin'].includes(r);
+};
 
 const AppContent = () => {
   const location = useLocation();
@@ -157,13 +163,25 @@ const AppContent = () => {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const userVal = params.get('user') || sessionStorage.getItem('calRideUser');
+    const tenantVal = params.get('tenant') || sessionStorage.getItem('calRideUserTenant');
+    if (tenantVal) {
+      sessionStorage.setItem('calRideUserTenant', tenantVal);
+    }
     if (userVal) {
-      const name = userVal.includes('@') ? userVal.split('@')[0] : userVal;
-      setUserName(name.charAt(0).toUpperCase() + name.slice(1));
+      const storedName = sessionStorage.getItem('calRideUserName');
+      if (storedName) {
+        setUserName(storedName);
+      } else {
+        const name = userVal.includes('@') ? userVal.split('@')[0] : userVal;
+        setUserName(name.charAt(0).toUpperCase() + name.slice(1));
+      }
 
       // Resolve role and vendorId dynamically for the active user (URL or session)
       sessionStorage.setItem('calRideUser', userVal);
-      fetch(`http://localhost:5004/api/user-role/${userVal}`)
+      const url = tenantVal 
+        ? `http://localhost:5004/api/user-role/${userVal}?tenant=${tenantVal}`
+        : `http://localhost:5004/api/user-role/${userVal}`;
+      fetch(url)
         .then(res => res.json())
         .then(data => {
           if (data.role) {
@@ -179,6 +197,10 @@ const AppContent = () => {
             } else {
               sessionStorage.removeItem('calRideDriverVendorId');
             }
+            if (data.name) {
+              sessionStorage.setItem('calRideUserName', data.name);
+              setUserName(data.name);
+            }
             // Dispatch event to refresh Header/Bookings role state
             window.dispatchEvent(new Event('modulePrefsChanged'));
           }
@@ -188,8 +210,11 @@ const AppContent = () => {
   }, []);
 
   useEffect(() => {
+    const storedName = sessionStorage.getItem('calRideUserName');
     const storedUser = sessionStorage.getItem('calRideUser');
-    if (storedUser) {
+    if (storedName) {
+      setUserName(storedName);
+    } else if (storedUser) {
       const name = storedUser.includes('@') ? storedUser.split('@')[0] : storedUser;
       setUserName(name.charAt(0).toUpperCase() + name.slice(1));
     } else {
@@ -206,11 +231,9 @@ const AppContent = () => {
 
   const getVisibleDefaultRoute = () => {
     const role = userRole;
-    let type = 'employee';
-    if (role === 'vendor') type = 'vendor';
-    else if (role === 'driver') type = 'driver';
+    const type = roleToType(role);
 
-    if (role === 'superadmin') return '/dashboard';
+    if (isAdminRole(role)) return '/dashboard';
 
     const prefs = loadPrefsForType(type);
     const visibleModules = MODULE_REGISTRY.filter(m => prefs[m.key]?.visible !== false && m.key !== 'settings');
@@ -458,11 +481,9 @@ const AppContent = () => {
           <Routes>
             {MODULE_REGISTRY.filter(m => m.component).map(({ key, path, component: Component }) => {
               const role = userRole;
-              let type = 'employee';
-              if (role === 'vendor') type = 'vendor';
-              else if (role === 'driver') type = 'driver';
+              const type = roleToType(role);
               const prefs = loadPrefsForType(type);
-              const isVisible = role === 'superadmin' || key === 'settings' || prefs[key]?.visible !== false;
+              const isVisible = isAdminRole(role) || key === 'settings' || prefs[key]?.visible !== false;
               if (!isVisible) {
                 return <Route key={path} path={path} element={<Navigate to={defaultRoute} replace />} />;
               }
@@ -647,104 +668,106 @@ const AppContent = () => {
                     </select>
                   </div>
 
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Select Seat</label>
-                    <div style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(4, 1fr)',
-                      gap: '0.5rem',
-                      background: '#f9fafb',
-                      border: '1px solid var(--border-color)',
-                      borderRadius: '12px',
-                      padding: '0.75rem'
-                    }}>
-                      {(() => {
-                        const activeCat = bookingDetails.category || (fleetVehicles[0]?.name || '');
-                        const selectedVehicleObj = fleetVehicles.find(v => v.name === activeCat);
-                        const seatCount = selectedVehicleObj?.seats || 4;
-                        const seats = Array.from({ length: seatCount }, (_, i) => `Seat ${i + 1}`);
-                        return seats.map(seat => {
-                          const isBooked = bookedSeats.includes(seat);
-                          const isSelected = selectedSeats.includes(seat);
-                          return (
-                            <button
-                              key={seat}
-                              type="button"
-                              disabled={isBooked}
-                              onClick={() => {
-                                const maxSeats = bookingDetails.members === '5+' ? 5 : parseInt(bookingDetails.members) || 1;
-                                if (isSelected) {
-                                  setSelectedSeats(prev => prev.filter(s => s !== seat));
-                                } else {
-                                  if (selectedSeats.length >= maxSeats) {
-                                    alert(`You can only select up to ${maxSeats} seat(s) for your ${bookingDetails.members} passenger(s).`);
-                                    return;
+                  {fleetVehicles.length > 0 && (
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Select Seat</label>
+                      <div style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(4, 1fr)',
+                        gap: '0.5rem',
+                        background: '#f9fafb',
+                        border: '1px solid var(--border-color)',
+                        borderRadius: '12px',
+                        padding: '0.75rem'
+                      }}>
+                        {(() => {
+                          const activeCat = bookingDetails.category || (fleetVehicles[0]?.name || '');
+                          const selectedVehicleObj = fleetVehicles.find(v => v.name === activeCat);
+                          const seatCount = selectedVehicleObj?.seats || 4;
+                          const seats = Array.from({ length: seatCount }, (_, i) => `Seat ${i + 1}`);
+                          return seats.map(seat => {
+                            const isBooked = bookedSeats.includes(seat);
+                            const isSelected = selectedSeats.includes(seat);
+                            return (
+                              <button
+                                key={seat}
+                                type="button"
+                                disabled={isBooked}
+                                onClick={() => {
+                                  const maxSeats = bookingDetails.members === '5+' ? 5 : parseInt(bookingDetails.members) || 1;
+                                  if (isSelected) {
+                                    setSelectedSeats(prev => prev.filter(s => s !== seat));
+                                  } else {
+                                    if (selectedSeats.length >= maxSeats) {
+                                      alert(`You can only select up to ${maxSeats} seat(s) for your ${bookingDetails.members} passenger(s).`);
+                                      return;
+                                    }
+                                    setSelectedSeats(prev => [...prev, seat]);
                                   }
-                                  setSelectedSeats(prev => [...prev, seat]);
-                                }
-                              }}
-                              style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                alignItems: 'center',
-                                gap: '0.2rem',
-                                padding: '0.5rem 0.25rem',
-                                borderRadius: '8px',
-                                border: isSelected ? '1px solid #fbbf24' : '1px solid var(--border-color)',
-                                background: isBooked ? '#fee2e2' : isSelected ? '#fbbf24' : '#ffffff',
-                                color: isBooked ? '#dc2626' : '#111827',
-                                cursor: isBooked ? 'not-allowed' : 'pointer',
-                                fontWeight: '700',
-                                fontSize: '0.75rem',
-                                transition: 'all 0.15s'
-                              }}
-                            >
-                              {/* Custom CSS Seat Icon */}
-                              <div style={{
-                                width: '36px',
-                                height: '22px',
-                                position: 'relative',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                margin: '0.2rem 0'
-                              }}>
-                                {/* Cushion (Left side) */}
-                                <div style={{
-                                  width: '16px',
-                                  height: '16px',
-                                  background: isBooked ? '#e5e7eb' : isSelected ? '#fbbf24' : '#ffffff',
-                                  border: isSelected ? '2px solid #d97706' : isBooked ? '2px solid #9ca3af' : '2px solid #cbd5e1',
-                                  borderRadius: '4px',
-                                  position: 'absolute',
-                                  left: '4px',
-                                  zIndex: 2,
+                                }}
+                                style={{
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  gap: '0.2rem',
+                                  padding: '0.5rem 0.25rem',
+                                  borderRadius: '8px',
+                                  border: isSelected ? '1px solid #fbbf24' : '1px solid var(--border-color)',
+                                  background: isBooked ? '#fee2e2' : isSelected ? '#fbbf24' : '#ffffff',
+                                  color: isBooked ? '#dc2626' : '#111827',
+                                  cursor: isBooked ? 'not-allowed' : 'pointer',
+                                  fontWeight: '700',
+                                  fontSize: '0.75rem',
                                   transition: 'all 0.15s'
-                                }} />
-                                {/* Bracket / Backrest (Right side wrapping cushion) */}
+                                }}
+                              >
+                                {/* Custom CSS Seat Icon */}
                                 <div style={{
-                                  width: '8px',
-                                  height: '20px',
-                                  background: isBooked ? '#babcbf' : isSelected ? '#d97706' : '#94a3b8',
-                                  border: isSelected ? '2px solid #b45309' : isBooked ? '2px solid #9ca3af' : '2px solid #94a3b8',
-                                  borderLeft: 'none',
-                                  borderRadius: '0 4px 4px 0',
-                                  position: 'absolute',
-                                  left: '17px',
-                                  zIndex: 1,
-                                  transition: 'all 0.15s'
-                                }} />
-                              </div>
-                              <span>{seat}</span>
-                            </button>
-                          );
-                        });
-                      })()}
+                                  width: '36px',
+                                  height: '22px',
+                                  position: 'relative',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  margin: '0.2rem 0'
+                                }}>
+                                  {/* Cushion (Left side) */}
+                                  <div style={{
+                                    width: '16px',
+                                    height: '16px',
+                                    background: isBooked ? '#e5e7eb' : isSelected ? '#fbbf24' : '#ffffff',
+                                    border: isSelected ? '2px solid #d97706' : isBooked ? '2px solid #9ca3af' : '2px solid #cbd5e1',
+                                    borderRadius: '4px',
+                                    position: 'absolute',
+                                    left: '4px',
+                                    zIndex: 2,
+                                    transition: 'all 0.15s'
+                                  }} />
+                                  {/* Bracket / Backrest (Right side wrapping cushion) */}
+                                  <div style={{
+                                    width: '8px',
+                                    height: '20px',
+                                    background: isBooked ? '#babcbf' : isSelected ? '#d97706' : '#94a3b8',
+                                    border: isSelected ? '2px solid #b45309' : isBooked ? '2px solid #9ca3af' : '2px solid #94a3b8',
+                                    borderLeft: 'none',
+                                    borderRadius: '0 4px 4px 0',
+                                    position: 'absolute',
+                                    left: '17px',
+                                    zIndex: 1,
+                                    transition: 'all 0.15s'
+                                  }} />
+                                </div>
+                                <span>{seat}</span>
+                              </button>
+                            );
+                          });
+                        })()}
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: '#6b7280', marginTop: '0.25rem', textAlign: 'right', fontWeight: '500' }}>
+                        Selected: {selectedSeats.length} / {bookingDetails.members === '5+' ? '5' : bookingDetails.members} seat(s)
+                      </div>
                     </div>
-                    <div style={{ fontSize: '0.8rem', color: '#6b7280', marginTop: '0.25rem', textAlign: 'right', fontWeight: '500' }}>
-                      Selected: {selectedSeats.length} / {bookingDetails.members === '5+' ? '5' : bookingDetails.members} seat(s)
-                    </div>
-                  </div>
+                  )}
 
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Special Instructions / Requirements (Optional)</label>

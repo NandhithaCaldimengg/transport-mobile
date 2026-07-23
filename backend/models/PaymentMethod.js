@@ -6,6 +6,10 @@ const paymentMethodSchema = new mongoose.Schema({
     required: true,
     default: 'ems_transport'
   },
+  emsTenantId: {
+    type: String,
+    default: ''
+  },
   type: {
     type: String,
     enum: ['GPay', 'PhonePe', 'Credit Card', 'Debit Card'],

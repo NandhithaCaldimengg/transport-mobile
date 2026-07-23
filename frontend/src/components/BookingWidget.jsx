@@ -204,7 +204,7 @@ const BookingWidget = ({ onClose }) => {
           price: getRolePrice(selectedVehicle.price),
           paymentMethod,
           selectedSeat,
-          passengerName: sessionStorage.getItem('calRideUser') || 'Employee'
+          passengerName: sessionStorage.getItem('calRideUserName') || sessionStorage.getItem('calRideUser') || 'Employee'
         })
       });
 
@@ -360,149 +360,70 @@ const BookingWidget = ({ onClose }) => {
   }
 
   if (step === 2.5) {
-    const seatCount = selectedVehicle?.seats || 4;
-    const defaultPositionNames = [
-      'Front Right (Passenger)',
-      'Back Left (Window)',
-      'Back Center (Middle)',
-      'Back Right (Window)',
-      'Rear Row Left',
-      'Rear Row Center',
-      'Rear Row Right'
-    ];
-
-    const hasCustomLayout = Array.isArray(selectedVehicle?.customSeats) && selectedVehicle.customSeats.length > 0;
-    const customSeatList = hasCustomLayout
-      ? selectedVehicle.customSeats
-      : defaultPositionNames.slice(0, seatCount).map((lbl, idx) => ({
-          id: String(idx),
-          label: lbl,
-          row: idx === 0 ? 'Front Row' : 'Back Row',
-          position: idx === 0 ? 'Right' : idx === 1 ? 'Left' : idx === 2 ? 'Center' : 'Right'
-        }));
-
-    const rows = Array.from(new Set(customSeatList.map(s => s.row)));
+    const capacity = selectedVehicle?.seats || 4;
+    const leftover = capacity - totalBooked;
+    const isFull = leftover <= 0;
 
     return (
       <div className="booking-widget">
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1.5rem', gap: '0.5rem' }}>
           <button onClick={() => setStep(2)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
             <ChevronLeft size={24} />
           </button>
-          <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Select Seat for {selectedVehicle?.name}</h3>
+          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: '800' }}>Seat Availability</h3>
         </div>
 
-        {/* Visual Legend Bar */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '1.25rem', marginBottom: '0.85rem', fontSize: '0.78rem', fontWeight: '700' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#374151' }}>
-            <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#9ca3af', border: '1px solid #6b7280', display: 'inline-block' }} /> Available
-          </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#111827' }}>
-            <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#111827', border: '1px solid #000000', display: 'inline-block' }} /> Selected
-          </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#dc2626' }}>
-            <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#fee2e2', border: '1px solid #fca5a5', display: 'inline-block' }} /> Booked
-          </span>
-        </div>
-
-
-
-        {/* Column Headers */}
-        <div style={{ display: 'grid', gridTemplateColumns: '70px repeat(3, minmax(75px, 100px))', gap: '0.75rem', marginBottom: '0.5rem', fontSize: '0.7rem', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>
-          <div>Row</div>
-          <div>Left</div>
-          <div>Center</div>
-          <div>Right</div>
-        </div>
-
-        {loadingSeats ? (
-          <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>Loading seats...</div>
-        ) : (
-          <div style={{ marginBottom: '1.5rem' }}>
-            <div style={{
-              background: '#ffffff',
-              border: '1px solid #e2e8f0',
-              borderRadius: '12px',
-              padding: '0.85rem',
-              maxHeight: '290px',
-              overflowY: 'auto',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.75rem'
-            }}>
-              {rows.map((r, rIdx) => {
-                const rowSeats = customSeatList.filter(s => s.row === r);
-                const isFirstRow = rIdx === 0;
-                return (
-                  <div key={r} style={{ display: 'grid', gridTemplateColumns: '70px repeat(3, minmax(75px, 100px))', gap: '0.75rem', alignItems: 'center' }}>
-                    <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#64748b' }}>{r}</div>
-                    {['Left', 'Center', 'Right'].map((pos) => {
-                      const posSeats = rowSeats.filter(s => s.position === pos);
-                      const isDriverPos = isFirstRow && pos === 'Right';
-                      return (
-                        <div key={pos} style={{ minHeight: '38px', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
-                          {isDriverPos && (
-                            <div title="Driver Seat (Reserved)" style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '0.35rem 0.65rem', display: 'inline-flex', alignItems: 'center' }}>
-                              <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155' }}>Driver</span>
-                            </div>
-                          )}
-                          {posSeats.map((s) => {
-                            const seatLabel = s.label;
-                            const isBooked = bookedSeats.includes(seatLabel);
-                            const isSelected = selectedSeat === seatLabel;
-
-                            return (
-                              <button
-                                key={s.id || seatLabel}
-                                disabled={isBooked}
-                                onClick={() => setSelectedSeat(seatLabel)}
-                                title={`Seat Number: ${seatLabel}`}
-                                style={{
-                                  background: isSelected ? '#111827' : isBooked ? '#fef2f2' : '#ffffff',
-                                  border: `1.5px solid ${isSelected ? '#111827' : isBooked ? '#fca5a5' : '#d1d5db'}`,
-                                  color: isSelected ? '#ffffff' : isBooked ? '#dc2626' : '#374151',
-                                  padding: '0.4rem 0.65rem',
-                                  borderRadius: '8px',
-                                  cursor: isBooked ? 'not-allowed' : 'pointer',
-                                  fontWeight: '700',
-                                  fontSize: '0.78rem',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  boxShadow: isSelected ? '0 2px 6px rgba(0,0,0,0.2)' : 'none',
-                                  transition: 'all 0.15s'
-                                }}
-                              >
-                                <span>{seatLabel}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </div>
+        <div style={{ 
+          background: '#ffffff',
+          border: '1px solid #e2e8f0',
+          borderRadius: '16px',
+          padding: '2rem 1.5rem',
+          textAlign: 'center',
+          marginBottom: '1.5rem',
+          boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.05)'
+        }}>
+          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>
+            {isFull ? '🚫' : '🚗'}
           </div>
-        )}
+          
+          <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '1.1rem', fontWeight: '800', color: isFull ? '#ef4444' : '#10b981' }}>
+            {isFull ? 'Seats Full' : 'Seats Available'}
+          </h4>
+
+          {loadingSeats ? (
+            <div style={{ color: '#64748b', fontSize: '0.9rem', padding: '1rem 0' }}>Checking availability...</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div style={{ fontSize: '1.5rem', fontWeight: '900', color: '#0f172a' }}>
+                {isFull ? '0' : leftover} / {capacity}
+              </div>
+              <div style={{ color: '#64748b', fontSize: '0.85rem', fontWeight: '500' }}>
+                {isFull ? 'All seats for this category are booked on this date' : 'Passenger seats remaining for booking'}
+              </div>
+            </div>
+          )}
+        </div>
 
         <button
-          onClick={() => setStep(3)}
-          disabled={!selectedSeat}
+          onClick={() => {
+            setSelectedSeat('Confirmed Seat');
+            setStep(3);
+          }}
+          disabled={isFull || loadingSeats}
           style={{
             width: '100%',
-            background: selectedSeat ? 'var(--bg-dark)' : '#d1d5db',
-            color: selectedSeat ? 'white' : '#9ca3af',
+            background: isFull ? '#cbd5e1' : 'var(--bg-dark)',
+            color: isFull ? '#94a3b8' : 'white',
             border: 'none',
             padding: '1rem',
             borderRadius: '8px',
-            cursor: selectedSeat ? 'pointer' : 'not-allowed',
+            cursor: isFull ? 'not-allowed' : 'pointer',
             fontWeight: 'bold',
             fontSize: '1.1rem',
             transition: 'background 0.2s'
           }}
         >
-          {selectedSeat ? `Continue with ${selectedSeat}` : 'Choose a Seat to Continue'}
+          {isFull ? 'Seats Full (Cannot Book)' : 'Continue to Payment'}
         </button>
       </div>
     );

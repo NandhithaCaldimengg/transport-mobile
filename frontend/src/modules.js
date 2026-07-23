@@ -168,6 +168,17 @@ export const buildDefaultPrefs = () =>
     MODULE_REGISTRY.map(({ key }) => [key, { visible: true, access: 'edit' }])
   );
 
+/** Helper: map a raw login role string → preference storage type key */
+export const roleToType = (role) => {
+  if (!role) return 'employee';
+  const r = role.toLowerCase().trim();
+  if (r === 'vendor')                                             return 'vendor';
+  if (r === 'driver')                                             return 'driver';
+  if (r === 'transport_executive' || r === 'transport executive') return 'transport_executive';
+  // employees, passengers, any EMS staff default to 'employee'
+  return 'employee';
+};
+
 /** Helper: load saved prefs for a user type, merged with any new modules */
 export const loadPrefsForType = (type) => {
   const defaults = buildDefaultPrefs();
@@ -181,6 +192,7 @@ export const loadPrefsForType = (type) => {
     return defaults;
   }
 };
+
 
 /** Helper: save prefs and notify Header */
 export const savePrefsForType = (type, prefs) => {

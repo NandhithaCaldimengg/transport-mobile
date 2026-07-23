@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Search, Trash2, Edit3, Phone, Mail, MapPin, Car, Key, X, Check, Loader2 } from 'lucide-react';
+import { Plus, Search, Trash2, Edit3, Phone, Mail, MapPin, Car, Key, X, Check, Loader2, Eye, EyeOff } from 'lucide-react';
 
 const Vendors = () => {
   const [vendors, setVendors] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   
   // Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -20,7 +22,7 @@ const Vendors = () => {
     phone: '',
     email: '',
     address: '',
-    serviceType: 'Cab',
+    serviceType: '',
     username: '',
     password: ''
   });
@@ -40,8 +42,23 @@ const Vendors = () => {
     }
   };
 
+  const fetchCategories = async () => {
+    try {
+      const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/configurations`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.fares && Array.isArray(data.fares) && data.fares.length > 0) {
+          setCategories(data.fares.map(f => f.vehicleType));
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   useEffect(() => {
     fetchVendors();
+    fetchCategories();
   }, []);
 
   const handleOpenAddModal = () => {
@@ -50,11 +67,12 @@ const Vendors = () => {
       phone: '',
       email: '',
       address: '',
-      serviceType: 'Cab',
+      serviceType: categories[0] || '',
       username: '',
       password: ''
     });
     setModalType('add');
+    setShowPassword(false);
     setIsModalOpen(true);
   };
 
@@ -64,7 +82,7 @@ const Vendors = () => {
       phone: vendor.phone || '',
       email: vendor.email || '',
       address: vendor.address || '',
-      serviceType: vendor.serviceType || 'Cab',
+      serviceType: vendor.serviceType || '',
       username: vendor.username || '',
       password: '' // leave blank unless changing
     });
@@ -385,16 +403,47 @@ const Vendors = () => {
                     style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '8px', border: '1px solid var(--border-color)', outline: 'none', boxSizing: 'border-box' }}
                   />
                 </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', color: '#4b5563', marginBottom: '0.4rem' }}>Service Category</label>
-                  <select
-                    value={form.serviceType} onChange={e => setForm({ ...form, serviceType: e.target.value })}
-                    style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '8px', border: '1px solid var(--border-color)', outline: 'none', background: 'white', boxSizing: 'border-box' }}
-                  >
-                    <option value="Cab">Standard Cab</option>
-                    <option value="SUV">Luxury SUV</option>
-                    <option value="Van">Van / Shuttle</option>
-                  </select>
+                 <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', color: '#4b5563', marginBottom: '0.4rem' }}>Service Category (Select one or more)</label>
+                  <div style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.5rem',
+                    background: '#f9fafb',
+                    padding: '0.75rem',
+                    borderRadius: '8px',
+                    border: '1px solid var(--border-color)',
+                    maxHeight: '120px',
+                    overflowY: 'auto'
+                  }}>
+                    {categories.length === 0 ? (
+                      <span style={{ fontSize: '0.8rem', color: '#9ca3af' }}>No categories found. Configure in settings first.</span>
+                    ) : (
+                      categories.map(cat => {
+                        const selectedList = form.serviceType ? form.serviceType.split(',').map(s => s.trim()) : [];
+                        const isChecked = selectedList.includes(cat);
+                        return (
+                          <label key={cat} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', cursor: 'pointer' }}>
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={(e) => {
+                                let newList;
+                                if (e.target.checked) {
+                                  newList = [...selectedList, cat];
+                                } else {
+                                  newList = selectedList.filter(s => s !== cat);
+                                }
+                                setForm({ ...form, serviceType: newList.join(', ') });
+                              }}
+                              style={{ width: '15px', height: '15px' }}
+                            />
+                            <span>{cat}</span>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -442,11 +491,20 @@ const Vendors = () => {
                     <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '700', color: '#4b5563', marginBottom: '0.3rem' }}>
                       {modalType === 'add' ? 'Password' : 'New Password (Optional)'}
                     </label>
-                    <input
-                      type="password" placeholder={modalType === 'add' ? '••••••••' : 'Leave blank to keep same'}
-                      value={form.password} onChange={e => setForm({ ...form, password: e.target.value })}
-                      style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-color)', outline: 'none', fontSize: '0.85rem', boxSizing: 'border-box', background: 'white' }}
-                    />
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type={showPassword ? 'text' : 'password'} placeholder={modalType === 'add' ? '••••••••' : 'Leave blank to keep same'}
+                        value={form.password} onChange={e => setForm({ ...form, password: e.target.value })}
+                        style={{ width: '100%', padding: '0.6rem 2.2rem 0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-color)', outline: 'none', fontSize: '0.85rem', boxSizing: 'border-box', background: 'white' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                      >
+                        {showPassword ? <EyeOff size={16} color="#6b7280" /> : <Eye size={16} color="#6b7280" />}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
