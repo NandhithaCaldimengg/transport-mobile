@@ -289,9 +289,11 @@ const Vehicles = () => {
         setCategories(data.map(c => c.name));
       } else if (data.categories && Array.isArray(data.categories)) {
         setCategories(data.categories);
+      } else {
+        setCategories([]);
       }
     } catch {
-      setCategories(DEFAULT_CATEGORIES);
+      setCategories([]);
     }
   };
 

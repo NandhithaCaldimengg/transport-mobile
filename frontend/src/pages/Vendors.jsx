@@ -484,6 +484,7 @@ const Vendors = () => {
                     <input
                       type="text" required placeholder="e.g. apex_partner"
                       value={form.username} onChange={e => setForm({ ...form, username: e.target.value })}
+                      autoComplete="off"
                       style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-color)', outline: 'none', fontSize: '0.85rem', boxSizing: 'border-box', background: 'white' }}
                     />
                   </div>
@@ -495,6 +496,7 @@ const Vendors = () => {
                       <input
                         type={showPassword ? 'text' : 'password'} placeholder={modalType === 'add' ? '••••••••' : 'Leave blank to keep same'}
                         value={form.password} onChange={e => setForm({ ...form, password: e.target.value })}
+                        autoComplete="new-password"
                         style={{ width: '100%', padding: '0.6rem 2.2rem 0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-color)', outline: 'none', fontSize: '0.85rem', boxSizing: 'border-box', background: 'white' }}
                       />
                       <button

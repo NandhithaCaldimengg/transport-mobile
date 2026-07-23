@@ -4,6 +4,69 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
 
+// --- Multitenant database proxy routing ---
+const getTenantDb = (tenantId) => {
+  if (!tenantId) {
+    return mongoose.connection;
+  }
+  const dbName = `ems_tenant_${tenantId.toLowerCase().trim()}`;
+  return mongoose.connection.useDb(dbName, { useCache: true });
+};
+
+// Global context to capture emsTenantId during request execution
+const { AsyncLocalStorage } = require('async_hooks');
+const tenantStorage = new AsyncLocalStorage();
+
+const originalModel = mongoose.model.bind(mongoose);
+
+function createModelProxy(modelName, defaultModel) {
+  const handler = {
+    construct(target, args, newTarget) {
+      const store = tenantStorage.getStore();
+      const tenantId = store ? store.emsTenantId : null;
+      if (tenantId) {
+        const tenantDb = getTenantDb(tenantId);
+        const TenantModel = tenantDb.models[modelName] || tenantDb.model(modelName, defaultModel.schema);
+        return Reflect.construct(TenantModel, args, newTarget);
+      }
+      return Reflect.construct(defaultModel, args, newTarget);
+    },
+
+    get(target, prop, receiver) {
+      const store = tenantStorage.getStore();
+      const tenantId = store ? store.emsTenantId : null;
+      if (tenantId) {
+        const tenantDb = getTenantDb(tenantId);
+        const TenantModel = tenantDb.models[modelName] || tenantDb.model(modelName, defaultModel.schema);
+        const value = Reflect.get(TenantModel, prop);
+        if (typeof value === 'function') {
+          return value.bind(TenantModel);
+        }
+        return value;
+      }
+
+      const value = Reflect.get(defaultModel, prop);
+      if (typeof value === 'function') {
+        return value.bind(defaultModel);
+      }
+      return value;
+    }
+  };
+
+  return new Proxy(defaultModel, handler);
+}
+
+mongoose.model = function(name, schema, collection) {
+  if (arguments.length === 1 || (arguments.length === 2 && !schema)) {
+    const defaultModel = originalModel(name);
+    return createModelProxy(name, defaultModel);
+  }
+  const defaultModel = originalModel(name, schema, collection);
+  return createModelProxy(name, defaultModel);
+};
+// ------------------------------------------
+
+// Require models AFTER overriding mongoose.model to ensure they get proxied correctly
 const Booking = require('./models/Booking');
 const BillingAddress = require('./models/BillingAddress');
 const PaymentMethod = require('./models/PaymentMethod');
@@ -20,10 +83,12 @@ const PORT = process.env.PORT || 5002;
 app.use(cors());
 app.use(express.json());
 
-// Middleware to extract EMS organization/tenant ID
+// Middleware to extract EMS organization/tenant ID and run request inside AsyncLocalStorage context
 app.use((req, res, next) => {
   req.emsTenantId = req.headers['x-tenant-id'] || req.query.tenant || '';
-  next();
+  tenantStorage.run({ emsTenantId: req.emsTenantId }, () => {
+    next();
+  });
 });
 
 const nodemailer = require('nodemailer');
@@ -112,27 +177,39 @@ async function resolveAllUsersByUsernameOrEmail(username, limitTenantId = null) 
   const results = [];
   const cleanLimitTenant = limitTenantId ? limitTenantId.trim().toLowerCase() : null;
 
-  // 1. Check if vendor in ems_transport
-  let vendor = await Vendor.findOne({ tenant: 'ems_transport', username: cleanUsername });
-  if (!vendor) {
-    vendor = await Vendor.findOne({ tenant: 'ems_transport', email: cleanUsername });
-  }
-  if (vendor) {
-    results.push({ type: 'vendor', record: vendor, role: 'vendor', id: vendor._id });
-  }
-
-  // 2. Check if driver in ems_transport
-  let driver = await Driver.findOne({ tenant: 'ems_transport', username: cleanUsername });
-  if (!driver) {
-    driver = await Driver.findOne({ tenant: 'ems_transport', email: cleanUsername });
-  }
-  if (driver) {
-    results.push({ type: 'driver', record: driver, role: 'driver', id: driver._id, vendorId: driver.vendorId });
-  }
-
-  // 3. Switch to ems_new database for EMS organization and candidate lookup
+  // Find in all tenant databases
   const emsDb = mongoose.connection.useDb('ems_new');
   const orgs = await emsDb.collection('organizations').find({}).toArray();
+
+  for (const org of orgs) {
+    if (!org.tenantId) continue;
+    if (cleanLimitTenant && org.tenantId.toLowerCase().trim() !== cleanLimitTenant) {
+      continue;
+    }
+
+    const tenantDbName = `ems_tenant_${org.tenantId.toLowerCase().trim()}`;
+    const tenantDb = mongoose.connection.useDb(tenantDbName);
+
+    // 1. Check if vendor in this tenant DB
+    const VendorModel = tenantDb.models['Vendor'] || tenantDb.model('Vendor', Vendor.schema);
+    let vendor = await VendorModel.findOne({ username: cleanUsername });
+    if (!vendor) {
+      vendor = await VendorModel.findOne({ email: cleanUsername });
+    }
+    if (vendor) {
+      results.push({ type: 'vendor', record: vendor, role: 'vendor', id: vendor._id, tenantId: org.tenantId });
+    }
+
+    // 2. Check if driver in this tenant DB
+    const DriverModel = tenantDb.models['Driver'] || tenantDb.model('Driver', Driver.schema);
+    let driver = await DriverModel.findOne({ username: cleanUsername });
+    if (!driver) {
+      driver = await DriverModel.findOne({ email: cleanUsername });
+    }
+    if (driver) {
+      results.push({ type: 'driver', record: driver, role: 'driver', id: driver._id, vendorId: driver.vendorId, tenantId: org.tenantId });
+    }
+  }
 
   for (const org of orgs) {
     // Skip if filtering by a specific tenant and this org doesn't match
@@ -206,8 +283,11 @@ app.post('/api/login', async (req, res) => {
       let pwdToCompare = '';
 
       if (resolved.type === 'vendor' || resolved.type === 'driver') {
-        pwdToCompare = resolved.record.password;
-        isPasswordCorrect = (pwdToCompare === password);
+        pwdToCompare = resolved.record.password || '';
+        // Support both bcrypt-hashed (new) and plain-text (legacy) passwords
+        isPasswordCorrect = pwdToCompare.startsWith('$2')
+          ? bcrypt.compareSync(password, pwdToCompare)
+          : (pwdToCompare === password);
       } else if (resolved.type === 'owner') {
         pwdToCompare = resolved.record.ownerPassword || '';
         isPasswordCorrect = pwdToCompare.startsWith('$2')
@@ -512,8 +592,17 @@ app.get('/api/bookings/booked-seats', async (req, res) => {
       status: { $ne: 'canceled' }
     });
 
-    const totalBooked = bookings.reduce((sum, b) => sum + (b.passengers || 1), 0);
-    res.json({ totalBooked });
+    // Accumulate all booked seat designations
+    let bookedSeats = [];
+    bookings.forEach(b => {
+      if (b.selectedSeat) {
+        // Handle comma-separated multiple seat selections
+        const seats = b.selectedSeat.split(',').map(s => s.trim());
+        bookedSeats = bookedSeats.concat(seats);
+      }
+    });
+
+    res.json(bookedSeats);
   } catch (error) {
     console.error('Error fetching booked seats:', error);
     res.status(500).json({ error: 'Failed to fetch booked seats' });
@@ -522,7 +611,9 @@ app.get('/api/bookings/booked-seats', async (req, res) => {
 
 app.get('/api/bookings', async (req, res) => {
   try {
-    const bookings = await Booking.find({ tenant: 'ems_transport', emsTenantId: req.emsTenantId });
+    const bookings = await Booking.find({ tenant: 'ems_transport', emsTenantId: req.emsTenantId })
+      .populate('assignedVendor')
+      .populate('assignedDriver');
     res.json(bookings);
   } catch (error) {
     res.status(500).json({ error: 'Server error' });
@@ -607,6 +698,19 @@ app.post('/api/bookings', async (req, res) => {
       paymentMethod: paymentMethod || 'Salary Deduction'
     });
     const savedBooking = await newBooking.save();
+    
+    // Notify Transport Executives
+    const Notification = require('./models/Notification');
+    const execNotif = new Notification({
+      tenant: 'ems_transport',
+      userId: 'Transport Executive', // general name for executive queues
+      role: 'passenger', // passengers page context fetches executive tasks
+      message: `New booking request ${bookingId} submitted by ${passengerName || 'Employee'}.`,
+      bookingId: savedBooking._id,
+      type: 'general'
+    });
+    await execNotif.save();
+
     res.status(201).json(savedBooking);
   } catch (error) {
     res.status(500).json({ error: 'Failed to create booking' });
@@ -626,6 +730,135 @@ app.put('/api/bookings/:id/cancel', async (req, res) => {
     res.json(booking);
   } catch (error) {
     res.status(500).json({ error: 'Failed to cancel booking' });
+  }
+});
+
+// Transport Executive Actions (Accept/Reject and Forward to Vendor)
+app.put('/api/bookings/:id/executive-respond', async (req, res) => {
+  try {
+    const { action, vendorId } = req.body; // 'accepted' or 'rejected'
+    const booking = await Booking.findById(req.params.id);
+    if (!booking) return res.status(404).json({ error: 'Booking not found' });
+    
+    if (action === 'accepted') {
+      booking.executiveResponse = 'accepted';
+      if (vendorId) {
+        booking.assignedVendor = vendorId;
+      }
+    } else {
+      booking.executiveResponse = 'rejected';
+      booking.executiveRejectionReason = req.body.reason || '';
+      booking.status = 'canceled'; // reject cancels booking
+    }
+    await booking.save();
+    
+    // Create notifications for vendor if assigned
+    const Notification = require('./models/Notification');
+    if (vendorId) {
+      const newNotif = new Notification({
+        tenant: 'ems_transport',
+        userId: vendorId,
+        role: 'vendor',
+        message: `New booking ${booking.bookingId} forwarded for driver assignment.`,
+        bookingId: booking._id,
+        type: 'general'
+      });
+      await newNotif.save();
+    }
+
+    // Notify passenger about executive response
+    const passengerNotif = new Notification({
+      tenant: 'ems_transport',
+      userId: booking.passengerName,
+      role: 'passenger',
+      message: action === 'accepted'
+        ? `Your ride booking request ${booking.bookingId} has been approved by the Transport Executive and forwarded to vendor partner.`
+        : `Your ride booking request ${booking.bookingId} was declined by the Transport Executive${booking.executiveRejectionReason ? ': ' + booking.executiveRejectionReason : '.'}`,
+      bookingId: booking._id,
+      type: 'general'
+    });
+    await passengerNotif.save();
+    
+    res.json(booking);
+  } catch (error) {
+    console.error('Executive respond error:', error);
+    res.status(500).json({ error: 'Failed to respond to booking' });
+  }
+});
+
+// Vendor assigns driver
+app.put('/api/bookings/:id/vendor-assign-driver', async (req, res) => {
+  try {
+    const { driverId } = req.body;
+    const booking = await Booking.findById(req.params.id);
+    if (!booking) return res.status(404).json({ error: 'Booking not found' });
+    
+    booking.assignedDriver = driverId;
+    booking.driverAcceptance = 'pending';
+    await booking.save();
+    
+    // Create notification for driver
+    const Notification = require('./models/Notification');
+    const newNotif = new Notification({
+      tenant: 'ems_transport',
+      userId: driverId,
+      role: 'driver',
+      message: `You have been assigned to trip ${booking.bookingId} from ${booking.pickup} to ${booking.destination}.`,
+      bookingId: booking._id,
+      type: 'driver_assignment_request',
+      actionStatus: 'pending'
+    });
+    await newNotif.save();
+    
+    res.json(booking);
+  } catch (error) {
+    console.error('Vendor assign driver error:', error);
+    res.status(500).json({ error: 'Failed to assign driver' });
+  }
+});
+
+// Driver actions (Start Ride/Picked Up -> Completed/Dropped)
+app.put('/api/bookings/:id/driver-update-status', async (req, res) => {
+  try {
+    const { status } = req.body; // 'pickedup' or 'completed'
+    const booking = await Booking.findById(req.params.id);
+    if (!booking) return res.status(404).json({ error: 'Booking not found' });
+    
+    booking.status = status;
+    await booking.save();
+
+    // Create notifications for passenger and vendor
+    const Notification = require('./models/Notification');
+    const msg = status === 'pickedup' 
+      ? `Your trip ${booking.bookingId} has started. Driver has picked you up.`
+      : `Your trip ${booking.bookingId} is completed. You have reached your destination.`;
+
+    const passengerNotif = new Notification({
+      tenant: 'ems_transport',
+      userId: booking.passengerName,
+      role: 'passenger',
+      message: msg,
+      bookingId: booking._id,
+      type: 'general'
+    });
+    await passengerNotif.save();
+
+    if (booking.assignedVendor) {
+      const vendorNotif = new Notification({
+        tenant: 'ems_transport',
+        userId: booking.assignedVendor.toString(),
+        role: 'vendor',
+        message: `Driver updated trip status for booking ${booking.bookingId} to ${status}.`,
+        bookingId: booking._id,
+        type: 'general'
+      });
+      await vendorNotif.save();
+    }
+    
+    res.json(booking);
+  } catch (error) {
+    console.error('Driver update status error:', error);
+    res.status(500).json({ error: 'Failed to update ride progress status' });
   }
 });
 
@@ -724,7 +957,11 @@ app.get('/api/vendors', async (req, res) => {
 
 app.post('/api/vendors', async (req, res) => {
   try {
-    const vendor = new Vendor({ ...req.body, tenant: 'ems_transport' });
+    const body = { ...req.body, tenant: 'ems_transport' };
+    if (body.password) {
+      body.password = await bcrypt.hash(body.password, 10);
+    }
+    const vendor = new Vendor(body);
     const saved = await vendor.save();
     res.status(201).json(saved);
   } catch (error) {
@@ -734,7 +971,14 @@ app.post('/api/vendors', async (req, res) => {
 
 app.put('/api/vendors/:id', async (req, res) => {
   try {
-    const vendor = await Vendor.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const updateData = { ...req.body };
+    // Only update password if explicitly provided (non-empty)
+    if (updateData.password) {
+      updateData.password = await bcrypt.hash(updateData.password, 10);
+    } else {
+      delete updateData.password; // Don't overwrite existing password
+    }
+    const vendor = await Vendor.findByIdAndUpdate(req.params.id, updateData, { new: true });
     if (!vendor) return res.status(404).json({ error: 'Vendor not found' });
     res.json(vendor);
   } catch (error) {
@@ -797,13 +1041,25 @@ app.delete('/api/vehicles/:id', async (req, res) => {
 // ─── Vehicle Categories ────────────────────────────────────────────────────────
 app.get('/api/vehicle-categories', async (req, res) => {
   try {
-    const filter = { tenant: 'ems_transport' };
     if (req.query.vendorId) {
-      filter.vendorId = req.query.vendorId;
+      const vendor = await Vendor.findById(req.query.vendorId);
+      if (vendor && vendor.serviceType) {
+        const vendorCats = vendor.serviceType
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean);
+        return res.json(vendorCats.map(c => ({ name: c })));
+      }
     }
-    const vehicles = await Vehicle.find(filter);
-    const cats = [...new Set(vehicles.map(v => v.category).filter(Boolean))];
-    res.json(cats.map(c => ({ name: c })));
+    
+    // Fallback: fetch active categories from configuration fares
+    let config = await AppConfig.findOne({ tenant: 'ems_transport', emsTenantId: req.emsTenantId });
+    if (config && config.fares && config.fares.length > 0) {
+      const cats = config.fares.map(f => f.vehicleType);
+      return res.json(cats.map(c => ({ name: c })));
+    }
+    
+    res.json([]);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch vehicle categories' });
   }
@@ -839,10 +1095,14 @@ app.post('/api/drivers', async (req, res) => {
 
 app.put('/api/drivers/:id', async (req, res) => {
   try {
-    if (req.body.password) {
-      req.body.password = await bcrypt.hash(req.body.password, 10);
+    const updateData = { ...req.body };
+    // Only update password if explicitly provided (non-empty)
+    if (updateData.password) {
+      updateData.password = await bcrypt.hash(updateData.password, 10);
+    } else {
+      delete updateData.password; // Don't overwrite existing password
     }
-    const driver = await Driver.findByIdAndUpdate(req.params.id, req.body, { new: true }).populate('vehicleId').populate('vendorId');
+    const driver = await Driver.findByIdAndUpdate(req.params.id, updateData, { new: true }).populate('vehicleId').populate('vendorId');
     if (!driver) return res.status(404).json({ error: 'Driver not found' });
     res.json(driver);
   } catch (error) {
@@ -903,15 +1163,30 @@ app.get('/api/places/autocomplete', async (req, res) => {
   try {
     const { query } = req.query;
     if (!query) return res.json([]);
-    const mapsKey = process.env.GOOGLE_MAPS_API_KEY;
-    if (!mapsKey) return res.json([]);
-    const url = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(query)}&key=${mapsKey}`;
-    const response = await fetch(url);
+    
+    // OpenStreetMap Nominatim API endpoint
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=jsonv2&limit=5`;
+    
+    const response = await fetch(url, {
+      headers: {
+        'User-Agent': 'EMS-Transport-Portal/1.0 (contact@calems.com)'
+      }
+    });
+    
+    if (!response.ok) {
+      throw new Error(`Nominatim API returned status: ${response.status}`);
+    }
+    
     const data = await response.json();
-    const results = (data.predictions || []).map(p => ({
-      description: p.description,
-      place_id: p.place_id
+    
+    // Format to match expected properties
+    const results = (data || []).map(p => ({
+      place_id: p.place_id,
+      display_name: p.display_name,
+      lat: p.lat,
+      lon: p.lon
     }));
+    
     res.json(results);
   } catch (error) {
     console.error('Autocomplete error:', error);
@@ -938,17 +1213,153 @@ app.post('/api/clear-data', async (req, res) => {
 });
 
 // ─── Booking Assignment Response ──────────────────────────────────────────────
-app.put('/api/bookings/:id/respond-assignment', async (req, res) => {
+app.post('/api/bookings/:id/respond-assignment', async (req, res) => {
   try {
-    const { response } = req.body; // 'accepted' or 'declined'
-    const booking = await Booking.findByIdAndUpdate(
-      req.params.id,
-      { assignmentStatus: response },
-      { new: true }
-    );
+    const { response, reason, boardingPoint, droppingPoint, notificationId } = req.body; // 'accepted' or 'rejected'
+    
+    // Update the booking details with driver response
+    const booking = await Booking.findById(req.params.id);
     if (!booking) return res.status(404).json({ error: 'Booking not found' });
+    
+    const driverName = booking.assignedDriver ? (await mongoose.model('Driver').findById(booking.assignedDriver))?.name : 'Driver';
+    booking.driverAcceptance = response === 'accepted' ? 'accepted' : 'rejected';
+    if (response === 'rejected') {
+      booking.driverRejectionReason = reason || '';
+      // If rejected, clear the assigned driver so vendor can assign another
+      booking.assignedDriver = null;
+    } else {
+      booking.boardingPoint = boardingPoint || '';
+      booking.droppingPoint = droppingPoint || '';
+    }
+    
+    await booking.save();
+    
+    // Update the corresponding notification status
+    const Notification = require('./models/Notification');
+    if (notificationId) {
+      await Notification.findByIdAndUpdate(notificationId, { actionStatus: response === 'accepted' ? 'accepted' : 'rejected' });
+    }
+
+    // Retrieve Driver Info
+    let driverPhone = 'N/A';
+    let driverEmail = '';
+    let vehiclePlate = 'N/A';
+    if (booking.assignedDriver) {
+      const driverRecord = await mongoose.model('Driver').findById(booking.assignedDriver);
+      if (driverRecord) {
+        driverPhone = driverRecord.phone || 'N/A';
+        driverEmail = driverRecord.email || '';
+        if (driverRecord.vehicleId) {
+          const vehicleRecord = await mongoose.model('Vehicle').findById(driverRecord.vehicleId);
+          if (vehicleRecord) {
+            vehiclePlate = vehicleRecord.plateNumber || 'N/A';
+          }
+        }
+      }
+    }
+
+    // Resolve Passenger Email
+    let passengerEmail = '';
+    if (booking.passengerName) {
+      try {
+        const emsNewDb = mongoose.connection.useDb('ems_new');
+        const orgs = await emsNewDb.collection('organizations').find({}).toArray();
+        const userNameLower = booking.passengerName.toLowerCase().trim();
+        
+        for (const org of orgs) {
+          if (org.ownerEmail && (org.ownerEmail.toLowerCase() === userNameLower || (org.ownerFirstName && org.ownerFirstName.toLowerCase() === userNameLower))) {
+            passengerEmail = org.ownerEmail;
+            break;
+          }
+          if (org.tenantId) {
+            const tenantDb = mongoose.connection.useDb(`ems_tenant_${org.tenantId.toLowerCase().trim()}`);
+            const UserCol = tenantDb.model('User', new mongoose.Schema({}, { strict: false }));
+            const users = await UserCol.find({});
+            const match = users.find(u => (u.name || '').toLowerCase() === userNameLower || (u.email || '').toLowerCase() === userNameLower);
+            if (match) {
+              passengerEmail = match.email;
+              break;
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Failed to locate passenger email:', err);
+      }
+    }
+
+    // 1. Notify Passenger of driver status
+    const passengerNotif = new Notification({
+      tenant: 'ems_transport',
+      userId: booking.passengerName,
+      role: 'passenger',
+      message: response === 'accepted' 
+        ? `Your ride ${booking.bookingId} is accepted by driver ${driverName || 'driver'}. Boarding: ${boardingPoint || 'N/A'}.`
+        : `Your ride assignment ${booking.bookingId} was declined by the driver. Re-routing.`,
+      bookingId: booking._id,
+      type: 'general'
+    });
+    await passengerNotif.save();
+
+    // 2. Notify Vendor of driver status
+    if (booking.assignedVendor) {
+      const vendorNotif = new Notification({
+        tenant: 'ems_transport',
+        userId: booking.assignedVendor.toString(),
+        role: 'vendor',
+        message: response === 'accepted'
+          ? `Driver ${driverName || 'driver'} accepted the assignment for booking ${booking.bookingId}.`
+          : `Driver ${driverName || 'driver'} declined assignment for booking ${booking.bookingId} due to: ${reason || 'no reason specified'}.`,
+        bookingId: booking._id,
+        type: 'general'
+      });
+      await vendorNotif.save();
+    }
+
+    // 3. Send Email Alert with Driver details to Passenger Email if accepted
+    if (response === 'accepted' && passengerEmail) {
+      try {
+        const mailOptions = {
+          from: `"Onemile Transport" <${process.env.SMTP_USER || 'support@calems.com'}>`,
+          to: passengerEmail,
+          subject: `[Assigned] Driver Details for Booking ${booking.bookingId}`,
+          html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 12px;">
+              <h2 style="color: #111827;">Your Ride is Confirmed!</h2>
+              <p>Hello ${booking.passengerName}, your ride request <strong>${booking.bookingId}</strong> has been confirmed. Below are the driver and transport vehicle details:</p>
+              <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
+                <tr>
+                  <td style="padding: 8px 0; font-weight: bold; color: #4b5563;">Driver Name:</td>
+                  <td style="padding: 8px 0; color: #111827;">${driverName}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 8px 0; font-weight: bold; color: #4b5563;">Driver Contact:</td>
+                  <td style="padding: 8px 0; color: #111827;">${driverPhone}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 8px 0; font-weight: bold; color: #4b5563;">Vehicle Plate No:</td>
+                  <td style="padding: 8px 0; color: #2563eb; font-weight: bold;">${vehiclePlate}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 8px 0; font-weight: bold; color: #4b5563;">Boarding Location:</td>
+                  <td style="padding: 8px 0; color: #111827;">${boardingPoint || booking.pickup}</td>
+                </tr>
+              </table>
+              <p style="font-size: 12px; color: #9ca3af; margin-top: 25px; text-align: center; border-top: 1px solid #f3f4f6; padding-top: 10px;">
+                Thank you for riding with Onemile. Have a safe journey!
+              </p>
+            </div>
+          `
+        };
+        await transporter.sendMail(mailOptions);
+        console.log(`Driver assignment confirmation email sent to ${passengerEmail}`);
+      } catch (mailErr) {
+        console.error('Failed to send assignment mail:', mailErr);
+      }
+    }
+    
     res.json(booking);
   } catch (error) {
+    console.error('Failed to update booking assignment:', error);
     res.status(500).json({ error: 'Failed to update booking assignment' });
   }
 });

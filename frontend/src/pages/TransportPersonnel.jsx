@@ -27,7 +27,8 @@ const TransportPersonnel = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
 
-  const vendorId = sessionStorage.getItem('calRideVendorId') || '';
+  const isVendor = sessionStorage.getItem('calRideUserRole') === 'vendor';
+  const vendorId = isVendor ? (sessionStorage.getItem('calRideVendorId') || '') : '';
 
   const fetchDrivers = async () => {
     try {
@@ -80,7 +81,7 @@ const TransportPersonnel = () => {
     setLicenseNumber(driver.licenseNumber);
     setVehicleId(driver.vehicleId?._id || driver.vehicleId || '');
     setUsername(driver.username);
-    setPassword(driver.password);
+    setPassword(''); // Always clear password on edit - user must re-enter if changing
     setFormError('');
     setShowPassword(false);
     setShowModal(true);
@@ -88,8 +89,12 @@ const TransportPersonnel = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name || !phone || !email || !licenseNumber || !username || !password) {
+    if (!name || !phone || !email || !licenseNumber || !username) {
       setFormError('Please fill in all required fields.');
+      return;
+    }
+    if (!editingDriver && !password) {
+      setFormError('Password is required for new drivers.');
       return;
     }
 
@@ -104,7 +109,7 @@ const TransportPersonnel = () => {
       vehicleId: vehicleId || null,
       vendorId: vendorId || null,
       username,
-      password
+      ...(password ? { password } : {}) // Only send password if provided (edit: optional)
     };
 
     try {
@@ -334,16 +339,20 @@ const TransportPersonnel = () => {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 'bold', marginBottom: '0.35rem' }}>Username *</label>
-                    <input type="text" value={username} onChange={e => setUsername(e.target.value)} required style={{ width: '100%', padding: '0.6rem', border: '1px solid #d1d5db', borderRadius: '8px' }} />
+                    <input type="text" value={username} onChange={e => setUsername(e.target.value)} required autoComplete="off" style={{ width: '100%', padding: '0.6rem', border: '1px solid #d1d5db', borderRadius: '8px' }} />
                   </div>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 'bold', marginBottom: '0.35rem' }}>Password *</label>
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 'bold', marginBottom: '0.35rem' }}>
+                      Password {editingDriver ? <span style={{ fontWeight: 'normal', color: '#6b7280', fontSize: '0.8rem' }}>(leave blank to keep current)</span> : '*'}
+                    </label>
                     <div style={{ position: 'relative' }}>
                       <input
                         type={showPassword ? 'text' : 'password'}
                         value={password}
                         onChange={e => setPassword(e.target.value)}
-                        required
+                        required={!editingDriver}
+                        autoComplete="new-password"
+                        placeholder={editingDriver ? 'Leave blank to keep current password' : ''}
                         style={{ width: '100%', padding: '0.6rem 2.2rem 0.6rem 0.6rem', border: '1px solid #d1d5db', borderRadius: '8px', boxSizing: 'border-box' }}
                       />
                       <button

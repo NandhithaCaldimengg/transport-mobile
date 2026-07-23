@@ -57,6 +57,16 @@ const bookingSchema = new mongoose.Schema({
     ref: 'Vendor',
     default: null
   },
+  executiveResponse: {
+    type: String,
+    enum: ['pending', 'accepted', 'rejected'],
+    default: 'pending'
+  },
+  assignmentStatus: {
+    type: String,
+    enum: ['pending', 'accepted', 'rejected'],
+    default: 'pending'
+  },
   assignedDriver: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Driver',
@@ -68,6 +78,10 @@ const bookingSchema = new mongoose.Schema({
     default: 'pending'
   },
   driverRejectionReason: {
+    type: String,
+    default: ''
+  },
+  executiveRejectionReason: {
     type: String,
     default: ''
   },

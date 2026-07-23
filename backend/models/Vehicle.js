@@ -13,8 +13,7 @@ const vehicleSchema = new mongoose.Schema({
   },
   category: {
     type: String,
-    required: true,
-    enum: ['Cabs', 'Shuttles', 'Buses', 'Other']
+    required: true
   },
   name: {
     type: String,

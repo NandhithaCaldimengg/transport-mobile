@@ -145,11 +145,15 @@ const PlaceAutocomplete = ({ placeholder, value, onChange, required }) => {
             </div>
           ) : (
             suggestions.map((item) => {
-              const { primary, secondary } = getParsedName(item.display_name);
+              const displayName = item.display_name || item.description || '';
+              const { primary, secondary } = getParsedName(displayName);
               return (
                 <div
                   key={item.place_id}
-                  onClick={() => handleSelect(item)}
+                  onClick={() => {
+                    const finalItem = { ...item, display_name: displayName };
+                    handleSelect(finalItem);
+                  }}
                   style={{
                     display: 'flex',
                     alignItems: 'flex-start',

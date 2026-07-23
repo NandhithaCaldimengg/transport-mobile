@@ -74,7 +74,8 @@ const AppContent = () => {
   useEffect(() => {
     const category = bookingDetails.category || (fleetVehicles[0]?.name || '');
     if (category && isBookingOpen) {
-      fetch(`http://localhost:5004/api/bookings/booked-seats?vehicleType=${encodeURIComponent(category)}`)
+      const dateParam = bookingDetails.dateTime ? `&date=${encodeURIComponent(bookingDetails.dateTime)}` : '';
+      fetch(`http://localhost:5004/api/bookings/booked-seats?vehicleType=${encodeURIComponent(category)}${dateParam}`)
         .then(res => res.json())
         .then(data => {
           setBookedSeats(Array.isArray(data) ? data : []);
@@ -82,13 +83,25 @@ const AppContent = () => {
         })
         .catch(err => console.error(err));
     }
-  }, [bookingDetails.category, fleetVehicles, isBookingOpen]);
+  }, [bookingDetails.category, bookingDetails.dateTime, fleetVehicles, isBookingOpen]);
 
   const handleBookingSubmit = async (e) => {
     e.preventDefault();
-    const maxSeats = bookingDetails.members === '5+' ? 5 : parseInt(bookingDetails.members) || 1;
-    if (selectedSeats.length !== maxSeats) {
-      alert(`Please select exactly ${maxSeats} seat(s) for your ${bookingDetails.members} passenger(s).`);
+    
+    // Validate if enough seats exist in total
+    const activeCat = bookingDetails.category || (fleetVehicles[0]?.name || '');
+    const selectedVehicleObj = fleetVehicles.find(v => v.name === activeCat);
+    const totalVehicleSeats = selectedVehicleObj?.seats || 4;
+    const availableSeatsCount = totalVehicleSeats - bookedSeats.length;
+    const requestedSeats = bookingDetails.members === '5+' ? 5 : parseInt(bookingDetails.members) || 1;
+
+    if (requestedSeats > availableSeatsCount) {
+      alert(`Error: Only ${availableSeatsCount} seat(s) available for this vehicle category, but you selected ${requestedSeats} passengers.`);
+      return;
+    }
+
+    if (selectedSeats.length !== requestedSeats) {
+      alert(`Please select exactly ${requestedSeats} seat(s) for your ${bookingDetails.members} passenger(s).`);
       return;
     }
     try {
@@ -637,20 +650,6 @@ const AppContent = () => {
                       />
                     </div>
 
-                    <div style={{ width: '120px' }}>
-                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#374151' }}>Passengers</label>
-                      <select
-                        value={bookingDetails.members}
-                        onChange={(e) => setBookingDetails({ ...bookingDetails, members: e.target.value })}
-                        style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid var(--border-color)', outline: 'none', background: 'white' }}
-                      >
-                        <option value="1">1 Person</option>
-                        <option value="2">2 People</option>
-                        <option value="3">3 People</option>
-                        <option value="4">4 People</option>
-                        <option value="5+">5+ People</option>
-                      </select>
-                    </div>
                   </div>
 
                   <div>

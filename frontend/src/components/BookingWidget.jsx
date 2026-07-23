@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Calendar, Clock, MapPin, Minus, Plus, ChevronLeft, CheckCircle2, CheckCircle, Users, Briefcase } from 'lucide-react';
+import { Search, Calendar, Clock, MapPin, ChevronLeft, CheckCircle2, CheckCircle, Users, Briefcase } from 'lucide-react';
 import PlaceAutocomplete from './PlaceAutocomplete';
 
 const defaultVehicles = [
@@ -17,7 +17,7 @@ const BookingWidget = ({ onClose }) => {
   const [destination, setDestination] = useState('');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
-  const [passengers, setPassengers] = useState(2);
+  const [passengers] = useState(1); // Strictly 1 passenger per booking
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [vehicleList, setVehicleList] = useState(defaultVehicles);
   const [paymentMethod, setPaymentMethod] = useState('Cash to Driver');
@@ -109,6 +109,17 @@ const BookingWidget = ({ onClose }) => {
         if (pmResponse.ok) {
           const methods = await pmResponse.json();
           setSavedPaymentMethods(methods);
+        }
+
+        const storedUser = sessionStorage.getItem('calRideUser');
+        if (storedUser) {
+          const profileResponse = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/profile/${encodeURIComponent(storedUser)}`);
+          if (profileResponse.ok) {
+            const profileData = await profileResponse.json();
+            if (profileData.location) {
+              setUserLocation(profileData.location);
+            }
+          }
         }
       } catch (err) {
         console.error('Failed to fetch user data', err);
@@ -361,6 +372,7 @@ const BookingWidget = ({ onClose }) => {
 
   if (step === 2.5) {
     const capacity = selectedVehicle?.seats || 4;
+    const totalBooked = bookedSeats.length;
     const leftover = capacity - totalBooked;
     const isFull = leftover <= 0;
 
@@ -610,17 +622,8 @@ const BookingWidget = ({ onClose }) => {
           );
         })()}
         
-        <div className="form-group passengers-group">
-          <label>Passengers</label>
-          <div className="passenger-control-wrapper">
-            <span>{passengers}</span>
-            <div className="controls">
-              <button onClick={() => setPassengers(Math.max(1, passengers - 1))}><Minus size={14} /></button>
-              <button onClick={() => setPassengers(passengers + 1)}><Plus size={14} /></button>
-            </div>
-          </div>
-        </div>
         
+
         <button className="btn-see-prices" onClick={handleSeePrices} style={{ fontSize: '1.1rem', padding: '1.1rem', whiteSpace: 'nowrap' }}>
           Book a Ride Now
         </button>
