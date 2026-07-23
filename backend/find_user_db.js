@@ -9,6 +9,8 @@ async function search() {
     const admin = mongoose.connection.db.admin();
     const dbsInfo = await admin.listDatabases();
     
+
+    //host
     for (const dbInfo of dbsInfo.databases) {
       const dbName = dbInfo.name;
       // Skip system databases
