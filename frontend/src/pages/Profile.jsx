@@ -12,7 +12,7 @@ const Profile = () => {
   useEffect(() => {
     const fetchProfileData = async (name) => {
       try {
-        const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/profile/${encodeURIComponent(name)}`);
+        const response = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/profile/${encodeURIComponent(name)}`);
         if (response.ok) {
           const data = await response.json();
           setUserName(data.name || name);
@@ -20,7 +20,7 @@ const Profile = () => {
           setUserPhone(data.phone || '');
           setUserLocation(data.location || '');
           if (data.photo) {
-            setUserPhoto((data.photo.startsWith('http') || data.photo.startsWith('data:')) ? data.photo : `http://localhost:5002${data.photo}`);
+            setUserPhoto((data.photo.startsWith('http') || data.photo.startsWith('data:')) ? data.photo : `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}${data.photo}`);
           } else {
             setUserPhoto(null);
           }

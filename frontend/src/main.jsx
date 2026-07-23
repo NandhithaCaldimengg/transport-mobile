@@ -3,14 +3,18 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 
-window.API_BASE_URL = window.location.hostname === 'localhost' 
-  ? 'http://localhost:5004' 
-  : `${window.location.protocol}//${window.location.hostname}:5004`;
+import { API_BASE_URL } from './config.js'
 
 // Intercept all fetch requests to inject the current organization's tenant ID
 const originalFetch = window.fetch;
 window.fetch = function(url, options = {}) {
-  const isBackend = typeof url === 'string' && (url.includes('5004') || url.startsWith('/api'));
+  const urlStr = typeof url === 'string' ? url : (url && url.url ? url.url : '');
+  const isBackend = urlStr && (
+    urlStr.includes('5004') ||
+    urlStr.includes('ems-transport.onrender.com') ||
+    (window.API_BASE_URL && urlStr.includes(window.API_BASE_URL)) ||
+    urlStr.startsWith('/api')
+  );
   if (isBackend) {
     const tenant = sessionStorage.getItem('calRideUserTenant');
     if (tenant) {

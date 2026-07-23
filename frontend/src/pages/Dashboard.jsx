@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 
-const API = `${window.API_BASE_URL || 'http://localhost:5004'}/api`;
+const API = `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api`;
 
 const Dashboard = () => {
   const [stats, setStats] = useState(null);

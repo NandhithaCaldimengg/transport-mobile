@@ -34,7 +34,7 @@ const BookingWidget = ({ onClose }) => {
   const [transportSettings, setTransportSettings] = useState(null);
 
   useEffect(() => {
-    fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/vehicles`)
+    fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/vehicles`)
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data) && data.length > 0) {
@@ -43,7 +43,7 @@ const BookingWidget = ({ onClose }) => {
       })
       .catch(err => console.error('Failed to fetch vehicles', err));
 
-    fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/transport-settings`)
+    fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/transport-settings`)
       .then(res => res.json())
       .then(data => setTransportSettings(data))
       .catch(err => console.error(err));
@@ -67,7 +67,7 @@ const BookingWidget = ({ onClose }) => {
   useEffect(() => {
     if (selectedVehicle && step === 2.5) {
       setLoadingSeats(true);
-      fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/bookings/booked-seats?vehicleType=${encodeURIComponent(selectedVehicle.name)}&date=${encodeURIComponent(date)}`)
+      fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/bookings/booked-seats?vehicleType=${encodeURIComponent(selectedVehicle.name)}&date=${encodeURIComponent(date)}`)
         .then(res => res.json())
         .then(data => {
           setBookedSeats(Array.isArray(data) ? data : []);
@@ -90,7 +90,7 @@ const BookingWidget = ({ onClose }) => {
   const fetchDirections = async () => {
     setLoadingDirections(true);
     try {
-      const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/directions?origin=${encodeURIComponent(pickup)}&destination=${encodeURIComponent(destination)}`);
+      const response = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/directions?origin=${encodeURIComponent(pickup)}&destination=${encodeURIComponent(destination)}`);
       if (response.ok) {
         const data = await response.json();
         setDirections(data);
@@ -105,7 +105,7 @@ const BookingWidget = ({ onClose }) => {
   useEffect(() => {
     const fetchLocation = async () => {
       try {
-        const pmResponse = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/payment-methods`);
+        const pmResponse = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/payment-methods`);
         if (pmResponse.ok) {
           const methods = await pmResponse.json();
           setSavedPaymentMethods(methods);
@@ -113,7 +113,7 @@ const BookingWidget = ({ onClose }) => {
 
         const storedUser = sessionStorage.getItem('calRideUser');
         if (storedUser) {
-          const profileResponse = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/profile/${encodeURIComponent(storedUser)}`);
+          const profileResponse = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/profile/${encodeURIComponent(storedUser)}`);
           if (profileResponse.ok) {
             const profileData = await profileResponse.json();
             if (profileData.location) {
@@ -203,7 +203,7 @@ const BookingWidget = ({ onClose }) => {
     try {
       const dateTime = new Date(`${date}T${time || '12:00'}`);
       
-      const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/bookings`, {
+      const response = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/bookings`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

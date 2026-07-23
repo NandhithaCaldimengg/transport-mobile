@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, Calendar, MapPin, Map, X } from 'lucide-react';
 
 const Bookings = () => {
+  const API_BASE = window.API_BASE_URL || 'https://ems-transport.onrender.com';
   const [activeTab, setActiveTab] = useState('upcoming');
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -36,7 +37,7 @@ const Bookings = () => {
 
   const fetchBookings = async () => {
     try {
-      const response = await fetch('http://localhost:5004/api/bookings');
+      const response = await fetch(`${API_BASE}/api/bookings`);
       if (response.ok) {
         const data = await response.json();
         setBookings(data);
@@ -50,12 +51,12 @@ const Bookings = () => {
 
   const fetchVendorsAndDrivers = async () => {
     try {
-      const resV = await fetch('http://localhost:5004/api/vendors');
+      const resV = await fetch(`${API_BASE}/api/vendors`);
       if (resV.ok) {
         const dataV = await resV.json();
         setVendors(dataV);
       }
-      const resD = await fetch('http://localhost:5004/api/drivers');
+      const resD = await fetch(`${API_BASE}/api/drivers`);
       if (resD.ok) {
         const dataD = await resD.json();
         setDrivers(dataD);
@@ -74,7 +75,7 @@ const Bookings = () => {
   const handleCancel = async (id) => {
     if (!window.confirm('Are you sure you want to cancel this booking?')) return;
     try {
-      const response = await fetch(`http://localhost:5004/api/bookings/${id}/cancel`, {
+      const response = await fetch(`${API_BASE}/api/bookings/${id}/cancel`, {
         method: 'PUT'
       });
       if (response.ok) {
@@ -116,7 +117,7 @@ const Bookings = () => {
     e.preventDefault();
     try {
       setActionLoading(true);
-      const res = await fetch(`http://localhost:5004/api/bookings/${rejectingBooking._id}/executive-respond`, {
+      const res = await fetch(`${API_BASE}/api/bookings/${rejectingBooking._id}/executive-respond`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'rejected', reason: rejectionReason })
@@ -143,7 +144,7 @@ const Bookings = () => {
     }
     try {
       setActionLoading(true);
-      const res = await fetch(`http://localhost:5004/api/bookings/${forwardingBooking._id}/executive-respond`, {
+      const res = await fetch(`${API_BASE}/api/bookings/${forwardingBooking._id}/executive-respond`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'accepted', vendorId: selectedVendorId })
@@ -181,7 +182,7 @@ const Bookings = () => {
     if (!selectedDriverId) return;
     try {
       setActionLoading(true);
-      const res = await fetch(`http://localhost:5004/api/bookings/${assigningBooking._id}/vendor-assign-driver`, {
+      const res = await fetch(`${API_BASE}/api/bookings/${assigningBooking._id}/vendor-assign-driver`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ driverId: selectedDriverId })
@@ -203,7 +204,7 @@ const Bookings = () => {
   const handleDriverAccept = async (bookingId, notificationId) => {
     try {
       setActionLoading(true);
-      const res = await fetch(`http://localhost:5004/api/bookings/${bookingId}/respond-assignment`, {
+      const res = await fetch(`${API_BASE}/api/bookings/${bookingId}/respond-assignment`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ response: 'accepted', notificationId })
@@ -229,7 +230,7 @@ const Bookings = () => {
     e.preventDefault();
     try {
       setActionLoading(true);
-      const res = await fetch(`http://localhost:5004/api/bookings/${driverRejectingBooking._id}/respond-assignment`, {
+      const res = await fetch(`${API_BASE}/api/bookings/${driverRejectingBooking._id}/respond-assignment`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ response: 'rejected', reason: driverRejectionReason })
@@ -251,7 +252,7 @@ const Bookings = () => {
   const handleDriverUpdateStatus = async (bookingId, newStatus) => {
     try {
       setActionLoading(true);
-      const res = await fetch(`http://localhost:5004/api/bookings/${bookingId}/driver-update-status`, {
+      const res = await fetch(`${API_BASE}/api/bookings/${bookingId}/driver-update-status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })

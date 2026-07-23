@@ -4,7 +4,7 @@ import {
   CheckCircle2, Clock, Send, ChevronRight, User, Tag, Loader2, ArrowLeft, Info
 } from 'lucide-react';
 
-const API = `${window.API_BASE_URL || 'http://localhost:5004'}/api/support-tickets`;
+const API = `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/support-tickets`;
 
 const SupportTickets = () => {
   const [tickets, setTickets] = useState([]);

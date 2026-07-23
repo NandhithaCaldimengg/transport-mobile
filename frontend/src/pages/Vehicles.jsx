@@ -1,8 +1,8 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { Plus, Trash2, ChevronRight, ChevronLeft, Car, X, AlertCircle, Loader } from 'lucide-react';
 
-const API = `${window.API_BASE_URL || 'http://localhost:5004'}/api/vehicles`;
-const CATEGORIES_API = `${window.API_BASE_URL || 'http://localhost:5004'}/api/vehicle-categories`;
+const API = `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/vehicles`;
+const CATEGORIES_API = `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/vehicle-categories`;
 
 const DEFAULT_CATEGORIES = ['Cabs', 'Shuttles', 'Buses', 'Other'];
 

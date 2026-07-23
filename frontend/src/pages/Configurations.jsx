@@ -4,7 +4,7 @@ import {
   CheckCircle2, AlertCircle, Info, Bell, Layers, UserCheck, Loader2
 } from 'lucide-react';
 
-const API = `${window.API_BASE_URL || 'http://localhost:5004'}/api/configurations`;
+const API = `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/configurations`;
 
 const Configurations = () => {
   const [activeTab, setActiveTab] = useState('fares');

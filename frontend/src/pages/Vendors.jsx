@@ -30,7 +30,7 @@ const Vendors = () => {
   const fetchVendors = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/vendors`);
+      const response = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/vendors`);
       if (!response.ok) throw new Error('Failed to fetch vendors');
       const data = await response.json();
       setVendors(data);
@@ -44,7 +44,7 @@ const Vendors = () => {
 
   const fetchCategories = async () => {
     try {
-      const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/configurations`);
+      const res = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/configurations`);
       if (res.ok) {
         const data = await res.json();
         if (data.fares && Array.isArray(data.fares) && data.fares.length > 0) {
@@ -95,8 +95,8 @@ const Vendors = () => {
     e.preventDefault();
     setError('');
     const url = modalType === 'add' 
-      ? `${window.API_BASE_URL || 'http://localhost:5004'}/api/vendors` 
-      : `${window.API_BASE_URL || 'http://localhost:5004'}/api/vendors/${currentVendorId}`;
+      ? `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/vendors` 
+      : `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/vendors/${currentVendorId}`;
     const method = modalType === 'add' ? 'POST' : 'PUT';
     
     // Validate password for new vendors
@@ -132,7 +132,7 @@ const Vendors = () => {
     }
 
     try {
-      const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/vendors/${id}`, {
+      const response = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/vendors/${id}`, {
         method: 'DELETE',
       });
 

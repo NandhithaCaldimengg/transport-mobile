@@ -23,7 +23,7 @@ const Login = () => {
 
     try {
       // First try to authenticate against vendor/driver credentials on the backend
-      const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/login`, {
+      const response = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

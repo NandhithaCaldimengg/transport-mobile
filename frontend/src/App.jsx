@@ -47,7 +47,7 @@ const AppContent = () => {
     setLoadingRules(true);
     setShowRulesModal(true);
     try {
-      const url = `${window.API_BASE_URL || 'http://localhost:5004'}/api/configurations`;
+      const url = `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/configurations`;
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
@@ -75,7 +75,7 @@ const AppContent = () => {
     const category = bookingDetails.category || (fleetVehicles[0]?.name || '');
     if (category && isBookingOpen) {
       const dateParam = bookingDetails.dateTime ? `&date=${encodeURIComponent(bookingDetails.dateTime)}` : '';
-      fetch(`http://localhost:5004/api/bookings/booked-seats?vehicleType=${encodeURIComponent(category)}${dateParam}`)
+      fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/bookings/booked-seats?vehicleType=${encodeURIComponent(category)}${dateParam}`)
         .then(res => res.json())
         .then(data => {
           setBookedSeats(Array.isArray(data) ? data : []);
@@ -105,7 +105,7 @@ const AppContent = () => {
       return;
     }
     try {
-      const response = await fetch('http://localhost:5004/api/bookings', {
+      const response = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/bookings`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -139,7 +139,7 @@ const AppContent = () => {
   const openBookingModal = async () => {
     // Fetch live vehicles from DB every time modal opens
     try {
-      const res = await fetch('http://localhost:5004/api/vehicles');
+      const res = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/vehicles`);
       if (res.ok) {
         const data = await res.json();
         setFleetVehicles(Array.isArray(data) ? data : []);
@@ -192,8 +192,8 @@ const AppContent = () => {
       // Resolve role and vendorId dynamically for the active user (URL or session)
       sessionStorage.setItem('calRideUser', userVal);
       const url = tenantVal 
-        ? `http://localhost:5004/api/user-role/${userVal}?tenant=${tenantVal}`
-        : `http://localhost:5004/api/user-role/${userVal}`;
+        ? `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/user-role/${userVal}?tenant=${tenantVal}`
+        : `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/user-role/${userVal}`;
       fetch(url)
         .then(res => res.json())
         .then(data => {

@@ -9,7 +9,7 @@ const OneMile = () => {
   useEffect(() => {
     const fetchPlan = async () => {
       try {
-        const baseUrl = window.API_BASE_URL || 'http://localhost:5004';
+        const baseUrl = window.API_BASE_URL || 'https://ems-transport.onrender.com';
         const res = await fetch(`${baseUrl}/api/transport-plan`);
         if (res.ok) {
           const data = await res.json();

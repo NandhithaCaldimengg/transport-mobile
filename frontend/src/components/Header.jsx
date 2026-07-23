@@ -78,7 +78,7 @@ const Header = () => {
     const uid = getUserId();
     if (!uid) return;
     try {
-      const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/notifications?userId=${uid}&role=${getNotifRole()}`);
+      const res = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/notifications?userId=${uid}&role=${getNotifRole()}`);
       if (res.ok) {
         const data = await res.json();
         setNotifications(Array.isArray(data) ? data : []);
@@ -92,7 +92,7 @@ const Header = () => {
     const uid = getUserId();
     if (!uid) return;
     try {
-      const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/notifications/read-all`, {
+      const res = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/notifications/read-all`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId: uid, role: getNotifRole() })
@@ -110,7 +110,7 @@ const Header = () => {
     if (!bookingId) return;
     setIsSubmittingResponse(true);
     try {
-      const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/bookings/${bookingId}/respond-assignment`, {
+      const res = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/bookings/${bookingId}/respond-assignment`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -164,8 +164,8 @@ const Header = () => {
     const tenant = sessionStorage.getItem('calRideUserTenant');
     if (username) {
       const url = tenant
-        ? `${window.API_BASE_URL || 'http://localhost:5004'}/api/user-role/${username}?tenant=${tenant}`
-        : `${window.API_BASE_URL || 'http://localhost:5004'}/api/user-role/${username}`;
+        ? `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/user-role/${username}?tenant=${tenant}`
+        : `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/user-role/${username}`;
       fetch(url)
         .then(res => res.json())
         .then(data => {
@@ -232,11 +232,11 @@ const Header = () => {
     const userFromUrl = params.get('user');
     const storedUser = userFromUrl || sessionStorage.getItem('calRideUser');
     if (storedUser) {
-      fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/profile/${encodeURIComponent(storedUser)}`)
+      fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/profile/${encodeURIComponent(storedUser)}`)
         .then(res => res.json())
         .then(data => {
           if (data && data.photo) {
-            const photoUrl = (data.photo.startsWith('http') || data.photo.startsWith('data:')) ? data.photo : `http://localhost:5002${data.photo}`;
+            const photoUrl = (data.photo.startsWith('http') || data.photo.startsWith('data:')) ? data.photo : `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}${data.photo}`;
             setUserPhoto(photoUrl);
             localStorage.setItem('calRidePhoto', photoUrl);
           } else {
@@ -250,7 +250,7 @@ const Header = () => {
 
   // Fetch active announcements for scrolling top banner
   const loadAnnouncements = () => {
-    fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/configurations`)
+    fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/configurations`)
       .then(res => res.json())
       .then(data => {
         if (data && Array.isArray(data.announcements)) {

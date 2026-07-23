@@ -83,6 +83,14 @@ const PORT = process.env.PORT || 5002;
 app.use(cors());
 app.use(express.json());
 
+// Root & Health Check routes for Render monitoring
+app.get('/', (req, res) => {
+  res.send('EMS Transport API is running.');
+});
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
 // Middleware to extract EMS organization/tenant ID and run request inside AsyncLocalStorage context
 app.use((req, res, next) => {
   req.emsTenantId = req.headers['x-tenant-id'] || req.query.tenant || '';

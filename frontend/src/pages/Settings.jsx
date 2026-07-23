@@ -128,7 +128,7 @@ const ClearDataPanel = ({ onClose }) => {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/clear-data`, {
+      const res = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/clear-data`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
       });
@@ -234,7 +234,7 @@ const ClearDataPanel = ({ onClose }) => {
 
 // ── Vehicle Categories Panel ──────────────────────────────────────
 const VehicleCategoriesPanel = ({ onClose }) => {
-  const API_BASE = window.API_BASE_URL || 'http://localhost:5004';
+  const API_BASE = window.API_BASE_URL || 'https://ems-transport.onrender.com';
   const [categories, setCategories] = useState([]);
   const [newCat, setNewCat] = useState('');
   const [saving, setSaving] = useState(false);
@@ -378,7 +378,7 @@ const Settings = () => {
     const [toastMsg, setToastMsg] = useState(null);
 
     useEffect(() => {
-      fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/configurations`)
+      fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/configurations`)
         .then(res => res.json())
         .then(data => {
           if (data.supportEmail) setSupportEmail(data.supportEmail);
@@ -392,7 +392,7 @@ const Settings = () => {
       e.preventDefault();
       setSaving(true);
       try {
-        const res = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/configurations/support-email`, {
+        const res = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/configurations/support-email`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ supportEmail, emailNotifications })

@@ -44,7 +44,7 @@ const PlaceAutocomplete = ({ placeholder, value, onChange, required }) => {
 
     debounceTimerRef.current = setTimeout(async () => {
       try {
-        const response = await fetch(`${window.API_BASE_URL || 'http://localhost:5004'}/api/places/autocomplete?query=${encodeURIComponent(query.trim())}`);
+        const response = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/places/autocomplete?query=${encodeURIComponent(query.trim())}`);
         if (!response.ok) {
           throw new Error('Failed to fetch suggestions');
         }
