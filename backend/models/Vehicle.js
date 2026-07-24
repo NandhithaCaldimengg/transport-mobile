@@ -6,6 +6,10 @@ const vehicleSchema = new mongoose.Schema({
     required: true,
     default: 'ems_transport'
   },
+  emsTenantId: {
+    type: String,
+    default: ''
+  },
   vendorId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Vendor',
@@ -65,6 +69,7 @@ const vehicleSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 // Indexes for tenant-scoped fleet queries
+vehicleSchema.index({ tenant: 1, emsTenantId: 1 });
 vehicleSchema.index({ tenant: 1, category: 1 });
 vehicleSchema.index({ tenant: 1, vendorId: 1 });
 vehicleSchema.index({ tenant: 1, isActive: 1 });

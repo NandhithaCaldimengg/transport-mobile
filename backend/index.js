@@ -5,11 +5,13 @@ const cors = require('cors');
 const bcrypt = require('bcryptjs');
 
 // --- Multitenant database proxy routing ---
+// Each organization gets its own transport database: ems_transport_{orgId}
+// e.g. IBM org → ems_transport_ibm, Caldim org → ems_transport_caldim
 const getTenantDb = (tenantId) => {
   if (!tenantId) {
-    return mongoose.connection;
+    return mongoose.connection.useDb('ems_transport', { useCache: true });
   }
-  const dbName = `ems_tenant_${tenantId.toLowerCase().trim()}`;
+  const dbName = `ems_transport_${tenantId.toLowerCase().trim()}`;
   return mongoose.connection.useDb(dbName, { useCache: true });
 };
 
@@ -195,11 +197,12 @@ async function resolveAllUsersByUsernameOrEmail(username, limitTenantId = null) 
       continue;
     }
 
-    const tenantDbName = `ems_tenant_${org.tenantId.toLowerCase().trim()}`;
-    const tenantDb = mongoose.connection.useDb(tenantDbName);
+    // Vendors and drivers are stored in the transport-specific database: ems_transport_{orgId}
+    const transportDbName = `ems_transport_${org.tenantId.toLowerCase().trim()}`;
+    const transportDb = mongoose.connection.useDb(transportDbName);
 
-    // 1. Check if vendor in this tenant DB
-    const VendorModel = tenantDb.models['Vendor'] || tenantDb.model('Vendor', Vendor.schema);
+    // 1. Check if vendor in this org's transport DB
+    const VendorModel = transportDb.models['Vendor'] || transportDb.model('Vendor', Vendor.schema);
     let vendor = await VendorModel.findOne({ username: cleanUsername });
     if (!vendor) {
       vendor = await VendorModel.findOne({ email: cleanUsername });
@@ -208,8 +211,8 @@ async function resolveAllUsersByUsernameOrEmail(username, limitTenantId = null) 
       results.push({ type: 'vendor', record: vendor, role: 'vendor', id: vendor._id, tenantId: org.tenantId });
     }
 
-    // 2. Check if driver in this tenant DB
-    const DriverModel = tenantDb.models['Driver'] || tenantDb.model('Driver', Driver.schema);
+    // 2. Check if driver in this org's transport DB
+    const DriverModel = transportDb.models['Driver'] || transportDb.model('Driver', Driver.schema);
     let driver = await DriverModel.findOne({ username: cleanUsername });
     if (!driver) {
       driver = await DriverModel.findOne({ email: cleanUsername });
@@ -382,13 +385,14 @@ app.get('/api/user-role/:username', async (req, res) => {
 // Dashboard Stats Endpoint
 app.get('/api/dashboard/stats', async (req, res) => {
   try {
-    const allBookings = await Booking.find({ tenant: 'ems_transport', emsTenantId: req.emsTenantId })
+    const tenantFilter = { tenant: 'ems_transport', emsTenantId: req.emsTenantId };
+    const allBookings = await Booking.find(tenantFilter)
       .populate('assignedVendor')
       .populate('assignedDriver');
 
-    const vendorsList = await Vendor.find({ tenant: 'ems_transport' });
-    const driversList = await Driver.find({ tenant: 'ems_transport' }).populate('vehicleId');
-    const vehiclesList = await Vehicle.find({ tenant: 'ems_transport' });
+    const vendorsList = await Vendor.find(tenantFilter);
+    const driversList = await Driver.find(tenantFilter).populate('vehicleId');
+    const vehiclesList = await Vehicle.find(tenantFilter);
 
     res.json({
       allBookings,
@@ -553,6 +557,7 @@ app.get('/api/notifications', async (req, res) => {
     }
     const notifications = await Notification.find({
       tenant: 'ems_transport',
+      emsTenantId: req.emsTenantId,
       userId: userId,
       role: role
     }).sort({ createdAt: -1 });
@@ -567,7 +572,7 @@ app.put('/api/notifications/read-all', async (req, res) => {
   try {
     const { userId, role } = req.body;
     await Notification.updateMany(
-      { tenant: 'ems_transport', userId, role },
+      { tenant: 'ems_transport', emsTenantId: req.emsTenantId, userId, role },
       { isRead: true }
     );
     res.json({ success: true });
@@ -711,6 +716,7 @@ app.post('/api/bookings', async (req, res) => {
     const Notification = require('./models/Notification');
     const execNotif = new Notification({
       tenant: 'ems_transport',
+      emsTenantId: req.emsTenantId,
       userId: 'Transport Executive', // general name for executive queues
       role: 'passenger', // passengers page context fetches executive tasks
       message: `New booking request ${bookingId} submitted by ${passengerName || 'Employee'}.`,
@@ -765,6 +771,7 @@ app.put('/api/bookings/:id/executive-respond', async (req, res) => {
     if (vendorId) {
       const newNotif = new Notification({
         tenant: 'ems_transport',
+        emsTenantId: booking.emsTenantId,
         userId: vendorId,
         role: 'vendor',
         message: `New booking ${booking.bookingId} forwarded for driver assignment.`,
@@ -777,6 +784,7 @@ app.put('/api/bookings/:id/executive-respond', async (req, res) => {
     // Notify passenger about executive response
     const passengerNotif = new Notification({
       tenant: 'ems_transport',
+      emsTenantId: booking.emsTenantId,
       userId: booking.passengerName,
       role: 'passenger',
       message: action === 'accepted'
@@ -809,6 +817,7 @@ app.put('/api/bookings/:id/vendor-assign-driver', async (req, res) => {
     const Notification = require('./models/Notification');
     const newNotif = new Notification({
       tenant: 'ems_transport',
+      emsTenantId: booking.emsTenantId,
       userId: driverId,
       role: 'driver',
       message: `You have been assigned to trip ${booking.bookingId} from ${booking.pickup} to ${booking.destination}.`,
@@ -843,6 +852,7 @@ app.put('/api/bookings/:id/driver-update-status', async (req, res) => {
 
     const passengerNotif = new Notification({
       tenant: 'ems_transport',
+      emsTenantId: booking.emsTenantId,
       userId: booking.passengerName,
       role: 'passenger',
       message: msg,
@@ -854,6 +864,7 @@ app.put('/api/bookings/:id/driver-update-status', async (req, res) => {
     if (booking.assignedVendor) {
       const vendorNotif = new Notification({
         tenant: 'ems_transport',
+        emsTenantId: booking.emsTenantId,
         userId: booking.assignedVendor.toString(),
         role: 'vendor',
         message: `Driver updated trip status for booking ${booking.bookingId} to ${status}.`,
@@ -956,7 +967,7 @@ app.get('/api/profile/:name', async (req, res) => {
 // ─── Vendors CRUD ─────────────────────────────────────────────────────────────
 app.get('/api/vendors', async (req, res) => {
   try {
-    const vendors = await Vendor.find({ tenant: 'ems_transport' });
+    const vendors = await Vendor.find({ tenant: 'ems_transport', emsTenantId: req.emsTenantId });
     res.json(vendors);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch vendors' });
@@ -965,7 +976,7 @@ app.get('/api/vendors', async (req, res) => {
 
 app.post('/api/vendors', async (req, res) => {
   try {
-    const body = { ...req.body, tenant: 'ems_transport' };
+    const body = { ...req.body, tenant: 'ems_transport', emsTenantId: req.emsTenantId };
     if (body.password) {
       body.password = await bcrypt.hash(body.password, 10);
     }
@@ -986,7 +997,11 @@ app.put('/api/vendors/:id', async (req, res) => {
     } else {
       delete updateData.password; // Don't overwrite existing password
     }
-    const vendor = await Vendor.findByIdAndUpdate(req.params.id, updateData, { new: true });
+    const vendor = await Vendor.findOneAndUpdate(
+      { _id: req.params.id, tenant: 'ems_transport', emsTenantId: req.emsTenantId },
+      updateData,
+      { new: true }
+    );
     if (!vendor) return res.status(404).json({ error: 'Vendor not found' });
     res.json(vendor);
   } catch (error) {
@@ -996,7 +1011,8 @@ app.put('/api/vendors/:id', async (req, res) => {
 
 app.delete('/api/vendors/:id', async (req, res) => {
   try {
-    await Vendor.findByIdAndDelete(req.params.id);
+    const deleted = await Vendor.findOneAndDelete({ _id: req.params.id, tenant: 'ems_transport', emsTenantId: req.emsTenantId });
+    if (!deleted) return res.status(404).json({ error: 'Vendor not found' });
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: 'Failed to delete vendor' });
@@ -1006,7 +1022,7 @@ app.delete('/api/vendors/:id', async (req, res) => {
 // ─── Vehicles CRUD ────────────────────────────────────────────────────────────
 app.get('/api/vehicles', async (req, res) => {
   try {
-    const filter = { tenant: 'ems_transport' };
+    const filter = { tenant: 'ems_transport', emsTenantId: req.emsTenantId };
     if (req.query.vendorId) {
       filter.vendorId = req.query.vendorId;
     }
@@ -1019,7 +1035,7 @@ app.get('/api/vehicles', async (req, res) => {
 
 app.post('/api/vehicles', async (req, res) => {
   try {
-    const vehicle = new Vehicle({ ...req.body, tenant: 'ems_transport' });
+    const vehicle = new Vehicle({ ...req.body, tenant: 'ems_transport', emsTenantId: req.emsTenantId });
     const saved = await vehicle.save();
     res.status(201).json(saved);
   } catch (error) {
@@ -1029,7 +1045,11 @@ app.post('/api/vehicles', async (req, res) => {
 
 app.put('/api/vehicles/:id', async (req, res) => {
   try {
-    const vehicle = await Vehicle.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const vehicle = await Vehicle.findOneAndUpdate(
+      { _id: req.params.id, tenant: 'ems_transport', emsTenantId: req.emsTenantId },
+      req.body,
+      { new: true }
+    );
     if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
     res.json(vehicle);
   } catch (error) {
@@ -1039,7 +1059,8 @@ app.put('/api/vehicles/:id', async (req, res) => {
 
 app.delete('/api/vehicles/:id', async (req, res) => {
   try {
-    await Vehicle.findByIdAndDelete(req.params.id);
+    const deleted = await Vehicle.findOneAndDelete({ _id: req.params.id, tenant: 'ems_transport', emsTenantId: req.emsTenantId });
+    if (!deleted) return res.status(404).json({ error: 'Vehicle not found' });
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: 'Failed to delete vehicle' });
@@ -1050,7 +1071,7 @@ app.delete('/api/vehicles/:id', async (req, res) => {
 app.get('/api/vehicle-categories', async (req, res) => {
   try {
     if (req.query.vendorId) {
-      const vendor = await Vendor.findById(req.query.vendorId);
+      const vendor = await Vendor.findOne({ _id: req.query.vendorId, tenant: 'ems_transport', emsTenantId: req.emsTenantId });
       if (vendor && vendor.serviceType) {
         const vendorCats = vendor.serviceType
           .split(',')
@@ -1076,7 +1097,7 @@ app.get('/api/vehicle-categories', async (req, res) => {
 // ─── Drivers CRUD ─────────────────────────────────────────────────────────────
 app.get('/api/drivers', async (req, res) => {
   try {
-    const filter = { tenant: 'ems_transport' };
+    const filter = { tenant: 'ems_transport', emsTenantId: req.emsTenantId };
     if (req.query.vendorId) {
       filter.vendorId = req.query.vendorId;
     }
@@ -1089,11 +1110,11 @@ app.get('/api/drivers', async (req, res) => {
 
 app.post('/api/drivers', async (req, res) => {
   try {
-    const plain = req.body.password ? req.body : req.body;
+    const plain = { ...req.body };
     if (plain.password) {
       plain.password = await bcrypt.hash(plain.password, 10);
     }
-    const driver = new Driver({ ...plain, tenant: 'ems_transport' });
+    const driver = new Driver({ ...plain, tenant: 'ems_transport', emsTenantId: req.emsTenantId });
     const saved = await driver.save();
     res.status(201).json(saved);
   } catch (error) {
@@ -1110,7 +1131,11 @@ app.put('/api/drivers/:id', async (req, res) => {
     } else {
       delete updateData.password; // Don't overwrite existing password
     }
-    const driver = await Driver.findByIdAndUpdate(req.params.id, updateData, { new: true }).populate('vehicleId').populate('vendorId');
+    const driver = await Driver.findOneAndUpdate(
+      { _id: req.params.id, tenant: 'ems_transport', emsTenantId: req.emsTenantId },
+      updateData,
+      { new: true }
+    ).populate('vehicleId').populate('vendorId');
     if (!driver) return res.status(404).json({ error: 'Driver not found' });
     res.json(driver);
   } catch (error) {
@@ -1120,7 +1145,8 @@ app.put('/api/drivers/:id', async (req, res) => {
 
 app.delete('/api/drivers/:id', async (req, res) => {
   try {
-    await Driver.findByIdAndDelete(req.params.id);
+    const deleted = await Driver.findOneAndDelete({ _id: req.params.id, tenant: 'ems_transport', emsTenantId: req.emsTenantId });
+    if (!deleted) return res.status(404).json({ error: 'Driver not found' });
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: 'Failed to delete driver' });
@@ -1298,6 +1324,7 @@ app.post('/api/bookings/:id/respond-assignment', async (req, res) => {
     // 1. Notify Passenger of driver status
     const passengerNotif = new Notification({
       tenant: 'ems_transport',
+      emsTenantId: booking.emsTenantId,
       userId: booking.passengerName,
       role: 'passenger',
       message: response === 'accepted' 
@@ -1312,6 +1339,7 @@ app.post('/api/bookings/:id/respond-assignment', async (req, res) => {
     if (booking.assignedVendor) {
       const vendorNotif = new Notification({
         tenant: 'ems_transport',
+        emsTenantId: booking.emsTenantId,
         userId: booking.assignedVendor.toString(),
         role: 'vendor',
         message: response === 'accepted'

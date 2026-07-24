@@ -6,6 +6,10 @@ const notificationSchema = new mongoose.Schema({
     required: true,
     default: 'ems_transport'
   },
+  emsTenantId: {
+    type: String,
+    default: ''
+  },
   userId: {
     type: String, // Can store user name (e.g. 'Keerthu'), vendorId, or driverId
     required: true
@@ -42,6 +46,7 @@ const notificationSchema = new mongoose.Schema({
   }
 });
 
+notificationSchema.index({ tenant: 1, emsTenantId: 1, userId: 1, role: 1 });
 notificationSchema.index({ tenant: 1, userId: 1, role: 1 });
 notificationSchema.index({ createdAt: -1 });
 
