@@ -330,16 +330,19 @@ const Settings = () => {
   const [employeePrefs, setEmployeePrefs] = useState(() => loadPrefs('employee'));
   const [vendorPrefs,   setVendorPrefs]   = useState(() => loadPrefs('vendor'));
   const [driverPrefs,   setDriverPrefs]   = useState(() => loadPrefs('driver'));
+  const [transportExecutivePrefs, setTransportExecutivePrefs] = useState(() => loadPrefs('transport_executive'));
 
   const getPrefs = (type) => {
     if (type === 'employee') return employeePrefs;
     if (type === 'vendor') return vendorPrefs;
-    return driverPrefs;
+    if (type === 'driver') return driverPrefs;
+    return transportExecutivePrefs;
   };
   const setPrefs = (type, val) => {
     if (type === 'employee') setEmployeePrefs(val);
     else if (type === 'vendor') setVendorPrefs(val);
-    else setDriverPrefs(val);
+    else if (type === 'driver') setDriverPrefs(val);
+    else setTransportExecutivePrefs(val);
   };
 
   const handleToggleVisible = (type, module) => {
