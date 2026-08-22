@@ -172,7 +172,7 @@ const ClearDataPanel = ({ onClose }) => {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <div style={{ background: '#fef2f2', border: '1px solid #fee2e2', borderRadius: '12px', padding: '1rem', color: '#991b1b', fontSize: '0.85rem' }}>
-            <strong>CRITICAL WARNING:</strong> This action is permanent and cannot be undone. 
+            <strong>CRITICAL WARNING:</strong> This action is permanent and cannot be undone.
             Proceeding will completely erase all data associated with this organization in the calRide system.
           </div>
 
@@ -324,12 +324,12 @@ const VehicleCategoriesPanel = ({ onClose }) => {
 
 // ── Main component ─────────────────────────────────────────────────
 const Settings = () => {
-  const [activePanel, setActivePanel]   = useState(null);
+  const [activePanel, setActivePanel] = useState(null);
   const [prefSubPanel, setPrefSubPanel] = useState(null);
-  const [isDarkMode, setIsDarkMode]     = useState(document.body.classList.contains('dark-mode'));
+  const [isDarkMode, setIsDarkMode] = useState(document.body.classList.contains('dark-mode'));
   const [employeePrefs, setEmployeePrefs] = useState(() => loadPrefs('employee'));
-  const [vendorPrefs,   setVendorPrefs]   = useState(() => loadPrefs('vendor'));
-  const [driverPrefs,   setDriverPrefs]   = useState(() => loadPrefs('driver'));
+  const [vendorPrefs, setVendorPrefs] = useState(() => loadPrefs('vendor'));
+  const [driverPrefs, setDriverPrefs] = useState(() => loadPrefs('driver'));
   const [transportExecutivePrefs, setTransportExecutivePrefs] = useState(() => loadPrefs('transport_executive'));
 
   const getPrefs = (type) => {
@@ -347,10 +347,20 @@ const Settings = () => {
 
   const handleToggleVisible = (type, module) => {
     const current = getPrefs(type);
+    const newVisible = !current[module].visible;
     const updated = {
       ...current,
-      [module]: { ...current[module], visible: !current[module].visible },
+      [module]: { ...current[module], visible: newVisible },
     };
+
+    if (module === 'settings' && !newVisible) {
+      Object.keys(updated).forEach(k => {
+        if (k.startsWith('pref_')) {
+          updated[k] = { ...updated[k], visible: false };
+        }
+      });
+    }
+
     setPrefs(type, updated);
     savePrefs(type, updated);
   };
@@ -543,23 +553,23 @@ const Settings = () => {
 
   // ── module toggles panel ──────────────────────────────────────────
   const renderModulePanel = (type) => {
-    const prefs  = getPrefs(type);
+    const prefs = getPrefs(type);
     let accent = '#3b82f6';
-    let Icon   = Users;
-    let title  = 'Employees';
+    let Icon = Users;
+    let title = 'Employees';
 
     if (type === 'vendor') {
       accent = '#d97706';
-      Icon   = Briefcase;
-      title  = 'Vendors';
+      Icon = Briefcase;
+      title = 'Vendors';
     } else if (type === 'driver') {
       accent = '#10b981';
-      Icon   = User;
-      title  = 'Fleet Personnel';
+      Icon = User;
+      title = 'Fleet Personnel';
     } else if (type === 'transport_executive') {
       accent = '#8b5cf6';
-      Icon   = Shield;
-      title  = 'Transport Executive';
+      Icon = Shield;
+      title = 'Transport Executive';
     }
 
     return (
@@ -627,7 +637,7 @@ const Settings = () => {
           const activeRole = sessionStorage.getItem('calRideUserRole') || 'passenger';
           const activeType = roleToType(activeRole);
           const activePrefs = getPrefs(activeType);
-          
+
           const isSuper = ['superadmin', 'organization owner', 'owner', 'admin', 'companyadmin'].includes(activeRole.toLowerCase());
           const showSupportMail = isSuper || activePrefs['pref_supportEmail']?.visible !== false;
           const showAssoc = isSuper || activePrefs['pref_transportAssociate']?.visible !== false;
@@ -637,12 +647,12 @@ const Settings = () => {
 
           return (
             <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap', marginTop: '2rem' }}>
-              {isSuper && renderCircle('preferences',       'Set Preferences',     SettingsIcon)}
+              {isSuper && renderCircle('preferences', 'Set Preferences', SettingsIcon)}
               {showSupportMail && renderCircle('supportEmail', 'Raise Ticket Mail', Mail)}
-              {showAssoc && renderCircle('transportAssociate','Transport Associate',  Briefcase   )}
-              {showApp && renderCircle('appearance',        'App Appearance',      Eye         )}
-              {showCats && renderCircle('vehicleCategories', 'Vehicle Categories',  Car         )}
-              {showClear && renderCircle('clearData',          'Clear All Data',      Trash2      )}
+              {showAssoc && renderCircle('transportAssociate', 'Transport Associate', Briefcase)}
+              {showApp && renderCircle('appearance', 'App Appearance', Eye)}
+              {showCats && renderCircle('vehicleCategories', 'Vehicle Categories', Car)}
+              {showClear && renderCircle('clearData', 'Clear All Data', Trash2)}
             </div>
           );
         })()}
@@ -660,10 +670,10 @@ const Settings = () => {
               Select a user type to configure which modules are visible and how they can be accessed.
             </p>
             <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-              {renderTypeCard('employee',            'Employees',           Users,     '#3b82f6')}
-              {renderTypeCard('vendor',              'Vendors',             Briefcase, '#d97706')}
-              {renderTypeCard('driver',              'Fleet Personnel',     User,      '#10b981')}
-              {renderTypeCard('transport_executive', 'Transport Executive', Shield,    '#8b5cf6')}
+              {renderTypeCard('employee', 'Employees', Users, '#3b82f6')}
+              {renderTypeCard('vendor', 'Vendors', Briefcase, '#d97706')}
+              {renderTypeCard('driver', 'Fleet Personnel', User, '#10b981')}
+              {renderTypeCard('transport_executive', 'Transport Executive', Shield, '#8b5cf6')}
             </div>
           </Panel>
         )}

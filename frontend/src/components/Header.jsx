@@ -254,7 +254,24 @@ const Header = () => {
       .then(res => res.json())
       .then(data => {
         if (data && Array.isArray(data.announcements)) {
-          setAnnouncements(data.announcements.filter(a => a.active !== false));
+          const role = (sessionStorage.getItem('calRideUserRole') || 'passenger').toLowerCase().trim();
+          const filtered = data.announcements.filter(a => {
+            if (a.active === false) return false;
+            if (a.expiresAt && new Date(a.expiresAt) < new Date()) return false;
+            if (a.targetRole && a.targetRole !== 'All') {
+              const targets = a.targetRole.toLowerCase().split(',').map(r => r.trim());
+              let isMatch = targets.includes(role);
+              if (!isMatch) {
+                const isEmployee = !['driver', 'vendor'].includes(role);
+                if (isEmployee && targets.includes('employee')) {
+                  isMatch = true;
+                }
+              }
+              return isMatch;
+            }
+            return true;
+          });
+          setAnnouncements(filtered);
         }
       })
       .catch(err => console.error('Error loading announcements banner:', err));
@@ -347,7 +364,7 @@ const Header = () => {
         <div className="header-inner">
 
           {/* Hamburger Menu Icon (Mobile Only) */}
-          <button 
+          <button
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
             className="header-hamburger"
             aria-label="Toggle Menu"
@@ -365,443 +382,443 @@ const Header = () => {
           </button>
 
           {/* Logo */}
-          <div 
-            className="header-logo" 
-            onClick={() => navigate('/onemile')} 
+          <div
+            className="header-logo"
+            onClick={() => navigate('/onemile')}
             style={{ cursor: 'pointer' }}
             title="View OneMile Subscription"
           >
             one<span style={{ color: 'var(--accent-yellow)' }}>mile</span>
           </div>
 
-        {/* Centre navigation — auto-generated from MODULE_REGISTRY */}
-        <nav className="header-nav">
-          {navModules.map(({ key, label, path, icon: Icon }) => (
-            <NavLink
-              key={key}
-              to={path}
-              className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-            >
-              <Icon size={15} /> {label}
-            </NavLink>
-          ))}
-        </nav>
-
-        {/* Right: bell + profile + support (?) */}
-        <div className="header-right" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          {/* Bell */}
-          <div ref={notifRef} style={{ position: 'relative' }}>
-            <div
-              ref={bellRef}
-              onClick={() => { setIsNotifOpen(!isNotifOpen); setIsDropdownOpen(false); }}
-              style={{ position: 'relative', cursor: 'pointer', padding: '4px' }}
-            >
-              <Bell size={20} color="var(--text-dark)" />
-              {notifications.filter(n => !n.isRead).length > 0 && (
-                <span style={{
-                  position: 'absolute', top: '-1px', right: '-1px',
-                  background: '#fbbf24', color: '#111', fontSize: '0.6rem',
-                  fontWeight: '700', borderRadius: '50%', width: '15px', height: '15px',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center'
-                }}>
-                  {notifications.filter(n => !n.isRead).length}
-                </span>
-              )}
-            </div>
-
-            {isNotifOpen && (
-              <div className="notification-dropdown">
-                <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid #f3f4f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontWeight: '700', fontSize: '0.85rem' }}>Notifications</span>
-                  {notifications.filter(n => !n.isRead).length > 0 && (
-                    <button
-                      onClick={handleMarkAllRead}
-                      style={{ background: 'none', border: 'none', color: '#3b82f6', fontSize: '0.75rem', fontWeight: '600', cursor: 'pointer' }}
-                    >
-                      Mark read
-                    </button>
-                  )}
-                </div>
-
-                <div style={{ overflowY: 'auto', flex: 1, maxHeight: '250px' }}>
-                  {notifications.length === 0 ? (
-                    <div style={{ padding: '2rem 1rem', textAlign: 'center', color: '#9ca3af', fontSize: '0.8rem' }}>
-                      No notifications yet
-                    </div>
-                  ) : (
-                    notifications.map(n => (
-                      <div
-                        key={n._id}
-                        style={{
-                          padding: '0.75rem 1rem', borderBottom: '1px solid #f9fafb',
-                          fontSize: '0.78rem', color: '#374151',
-                          background: n.isRead ? 'transparent' : '#eff6ff',
-                          lineHeight: '1.25',
-                          transition: 'background 0.2s, transform 0.2s',
-                          cursor: 'default'
-                        }}
-                        onMouseOver={(e) => {
-                          e.currentTarget.style.background = '#f3f4f6';
-                          e.currentTarget.style.transform = 'translateX(2px)';
-                        }}
-                        onMouseOut={(e) => {
-                          e.currentTarget.style.background = n.isRead ? 'transparent' : '#eff6ff';
-                          e.currentTarget.style.transform = 'none';
-                        }}
-                      >
-                        <div>{n.message}</div>
-                        {n.type === 'driver_assignment_request' && (
-                          <div style={{ marginTop: '0.5rem', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                            {n.actionStatus === 'pending' ? (
-                              <>
-                                <button
-                                  onClick={() => { setAcceptingNotif(n); setBoardingInput(''); setDroppingInput(''); }}
-                                  disabled={isSubmittingResponse}
-                                  style={{
-                                    background: '#10b981', color: 'white', border: 'none',
-                                    borderRadius: '6px', padding: '0.3rem 0.65rem',
-                                    fontSize: '0.72rem', fontWeight: '700', cursor: 'pointer'
-                                  }}
-                                >
-                                  Accept
-                                </button>
-                                <button
-                                  onClick={() => { setRejectingNotif(n); setRejectReason(''); }}
-                                  disabled={isSubmittingResponse}
-                                  style={{
-                                    background: '#ef4444', color: 'white', border: 'none',
-                                    borderRadius: '6px', padding: '0.3rem 0.65rem',
-                                    fontSize: '0.72rem', fontWeight: '700', cursor: 'pointer'
-                                  }}
-                                >
-                                  Reject
-                                </button>
-                              </>
-                            ) : (
-                              <span style={{
-                                fontSize: '0.68rem', fontWeight: '800', textTransform: 'uppercase',
-                                color: n.actionStatus === 'accepted' ? '#10b981' : '#ef4444'
-                              }}>
-                                ● {n.actionStatus}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        <div style={{ fontSize: '0.65rem', color: '#9ca3af', marginTop: '0.25rem' }}>
-                          {new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Profile dropdown */}
-          <div ref={profileRef} style={{ position: 'relative' }}>
-            <div className="user-profile" onClick={() => setIsDropdownOpen(!isDropdownOpen)}>
-              {userPhoto ? (
-                <img src={userPhoto} alt="Profile" style={{ width: '30px', height: '30px', borderRadius: '50%', objectFit: 'cover' }} />
-              ) : (
-                <div style={{ width: '30px', height: '30px', borderRadius: '50%', background: '#e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <User size={16} color="#6b7280" />
-                </div>
-              )}
-              <span className="profile-name-text" style={{ fontWeight: '500', fontSize: '0.88rem' }}>Hi, {displayName}</span>
-              <span className="profile-role-badge" style={{
-                fontSize: '0.68rem',
-                background: 'var(--accent-yellow, #fbbf24)',
-                color: '#111',
-                padding: '0.15rem 0.45rem',
-                borderRadius: '8px',
-                fontWeight: '800',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                marginLeft: '0.4rem'
-              }}>{userRole}</span>
-              <ChevronDown size={14} color="#9ca3af" />
-            </div>
-
-            {isDropdownOpen && (
-              <div className="profile-dropdown" style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)', boxShadow: '0 4px 15px rgba(0, 0, 0, 0.1)' }}>
-
-                {/* Settings — always visible for superadmin, otherwise controlled by prefs */}
-                {showSettings && (
-                  <div className="dropdown-item" style={{ color: 'var(--text-dark)' }}
-                    onClick={() => { setIsDropdownOpen(false); navigate(settingsModule.path); }}>
-                    <span className="item-left" style={{ color: 'var(--text-dark)' }}>
-                      <SettingsIcon size={16} color="var(--text-dark)" /> Settings
-                    </span>
-                    <ChevronDown size={16} color="var(--text-muted)" style={{ transform: 'rotate(-90deg)' }} />
-                  </div>
-                )}
-
-                {/* Logout */}
-                <div className="dropdown-item text-danger" style={{ color: '#ef4444' }} onClick={() => {
-                  setIsDropdownOpen(false);
-                  sessionStorage.removeItem('calRideUser');
-                  sessionStorage.removeItem('calRideUserRole');
-                  sessionStorage.removeItem('calRideVendorId');
-                  sessionStorage.removeItem('calRideDriverVendorId');
-                  sessionStorage.removeItem('calRideUserEmail');
-                  navigate('/login');
-                }}>
-                  <span className="item-left" style={{ color: '#ef4444' }}>
-                    <LogOut size={16} color="#ef4444" /> Logout
-                  </span>
-                  <ChevronDown size={16} color="#ef4444" style={{ transform: 'rotate(-90deg)' }} />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Raise Ticket & Support (?) — Placed after SUPERADMIN profile badge with comfortable spacing */}
-          <div
-            className="support-header-btn"
-            onClick={() => navigate('/support-tickets')}
-            title="Raise Ticket / Support & Compliance"
-            style={{
-              position: 'relative', cursor: 'pointer', padding: '5px 11px',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem',
-              borderRadius: '20px', background: '#f3f4f6', transition: 'all 0.2s',
-              border: '1px solid #e5e7eb', marginLeft: '0.75rem', flexShrink: 0
-            }}
-            onMouseOver={(e) => { e.currentTarget.style.background = '#fffbe6'; e.currentTarget.style.borderColor = '#fbbf24'; e.currentTarget.style.transform = 'scale(1.05)'; }}
-            onMouseOut={(e) => { e.currentTarget.style.background = '#f3f4f6'; e.currentTarget.style.borderColor = '#e5e7eb'; e.currentTarget.style.transform = 'none'; }}
-          >
-            <HelpCircle size={17} color="#111827" />
-            <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#111827' }}>?</span>
-          </div>
-        </div>
-
-      </div>
-    </header>
-
-    {/* Sidebar Drawer for Mobile Navigation */}
-    {isSidebarOpen && (
-      <>
-        {/* Backdrop Scrim */}
-        <div 
-          onClick={() => setIsSidebarOpen(false)}
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(0,0,0,0.4)',
-            zIndex: 9999,
-            backdropFilter: 'blur(2px)'
-          }}
-        />
-        {/* Sidebar Drawer */}
-        <div 
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            width: '280px',
-            height: '100vh',
-            background: 'var(--card-bg)',
-            boxShadow: '4px 0 25px rgba(0,0,0,0.15)',
-            zIndex: 10000,
-            display: 'flex',
-            flexDirection: 'column',
-            padding: '2rem 1.5rem',
-            animation: 'slideIn 0.25s ease-out',
-            borderRight: '1px solid var(--border-color)'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-            <div className="header-logo" style={{ fontSize: '1.5rem' }}>
-              one<span style={{ color: 'var(--accent-yellow)' }}>mile</span>
-            </div>
-            <button 
-              onClick={() => setIsSidebarOpen(false)}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-dark)' }}
-            >
-              <X size={22} />
-            </button>
-          </div>
-
-          {/* User Profile Summary Card inside Drawer */}
-          <div style={{
-            background: '#f9fafb', borderRadius: '12px', padding: '1rem',
-            marginBottom: '1.5rem', border: '1px solid #e5e7eb',
-            display: 'flex', alignItems: 'center', gap: '0.75rem'
-          }}>
-            <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#fbbf24', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', color: '#111' }}>
-              {displayName.charAt(0).toUpperCase()}
-            </div>
-            <div>
-              <div style={{ fontWeight: '800', fontSize: '0.9rem', color: '#111827' }}>{displayName}</div>
-              <span style={{ fontSize: '0.65rem', background: '#fbbf24', color: '#111', padding: '0.1rem 0.4rem', borderRadius: '6px', fontWeight: '800', textTransform: 'uppercase' }}>
-                {userRole}
-              </span>
-            </div>
-          </div>
-          
-          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          {/* Centre navigation — auto-generated from MODULE_REGISTRY */}
+          <nav className="header-nav">
             {navModules.map(({ key, label, path, icon: Icon }) => (
               <NavLink
                 key={key}
                 to={path}
-                onClick={() => setIsSidebarOpen(false)}
                 className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.75rem',
-                  padding: '0.85rem 1.25rem',
-                  borderRadius: '12px',
-                  fontWeight: '600',
-                  fontSize: '0.95rem',
-                  width: '100%',
-                  color: 'var(--text-dark)',
-                  transition: 'all 0.2s'
-                }}
               >
-                <Icon size={18} /> {label}
+                <Icon size={15} /> {label}
               </NavLink>
             ))}
           </nav>
-        </div>
-      </>
-    )}
 
-    {/* Driver Rejection Reason Modal */}
-    {rejectingNotif && (
-      <div style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 99999,
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem'
-      }}>
-        <div style={{
-          background: 'white', borderRadius: '16px', padding: '1.75rem',
-          maxWidth: '420px', width: '100%', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)'
-        }}>
-          <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.15rem', color: '#111827', fontWeight: '800' }}>
-            Reject Ride Assignment
-          </h3>
-          <p style={{ fontSize: '0.83rem', color: '#6b7280', margin: '0 0 1rem 0' }}>
-            Please enter the reason for rejecting this assignment so the vendor can assign another driver.
-          </p>
-          <textarea
-            value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
-            placeholder="e.g. Vehicle maintenance, schedule conflict, route unavailable..."
-            rows={3}
+          {/* Right: bell + profile + support (?) */}
+          <div className="header-right" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            {/* Bell */}
+            <div ref={notifRef} style={{ position: 'relative' }}>
+              <div
+                ref={bellRef}
+                onClick={() => { setIsNotifOpen(!isNotifOpen); setIsDropdownOpen(false); }}
+                style={{ position: 'relative', cursor: 'pointer', padding: '4px' }}
+              >
+                <Bell size={20} color="var(--text-dark)" />
+                {notifications.filter(n => !n.isRead).length > 0 && (
+                  <span style={{
+                    position: 'absolute', top: '-1px', right: '-1px',
+                    background: '#fbbf24', color: '#111', fontSize: '0.6rem',
+                    fontWeight: '700', borderRadius: '50%', width: '15px', height: '15px',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center'
+                  }}>
+                    {notifications.filter(n => !n.isRead).length}
+                  </span>
+                )}
+              </div>
+
+              {isNotifOpen && (
+                <div className="notification-dropdown">
+                  <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid #f3f4f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontWeight: '700', fontSize: '0.85rem' }}>Notifications</span>
+                    {notifications.filter(n => !n.isRead).length > 0 && (
+                      <button
+                        onClick={handleMarkAllRead}
+                        style={{ background: 'none', border: 'none', color: '#3b82f6', fontSize: '0.75rem', fontWeight: '600', cursor: 'pointer' }}
+                      >
+                        Mark read
+                      </button>
+                    )}
+                  </div>
+
+                  <div style={{ overflowY: 'auto', flex: 1, maxHeight: '250px' }}>
+                    {notifications.length === 0 ? (
+                      <div style={{ padding: '2rem 1rem', textAlign: 'center', color: '#9ca3af', fontSize: '0.8rem' }}>
+                        No notifications yet
+                      </div>
+                    ) : (
+                      notifications.map(n => (
+                        <div
+                          key={n._id}
+                          style={{
+                            padding: '0.75rem 1rem', borderBottom: '1px solid #f9fafb',
+                            fontSize: '0.78rem', color: '#374151',
+                            background: n.isRead ? 'transparent' : '#eff6ff',
+                            lineHeight: '1.25',
+                            transition: 'background 0.2s, transform 0.2s',
+                            cursor: 'default'
+                          }}
+                          onMouseOver={(e) => {
+                            e.currentTarget.style.background = '#f3f4f6';
+                            e.currentTarget.style.transform = 'translateX(2px)';
+                          }}
+                          onMouseOut={(e) => {
+                            e.currentTarget.style.background = n.isRead ? 'transparent' : '#eff6ff';
+                            e.currentTarget.style.transform = 'none';
+                          }}
+                        >
+                          <div>{n.message}</div>
+                          {n.type === 'driver_assignment_request' && (
+                            <div style={{ marginTop: '0.5rem', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                              {n.actionStatus === 'pending' ? (
+                                <>
+                                  <button
+                                    onClick={() => { setAcceptingNotif(n); setBoardingInput(''); setDroppingInput(''); }}
+                                    disabled={isSubmittingResponse}
+                                    style={{
+                                      background: '#10b981', color: 'white', border: 'none',
+                                      borderRadius: '6px', padding: '0.3rem 0.65rem',
+                                      fontSize: '0.72rem', fontWeight: '700', cursor: 'pointer'
+                                    }}
+                                  >
+                                    Accept
+                                  </button>
+                                  <button
+                                    onClick={() => { setRejectingNotif(n); setRejectReason(''); }}
+                                    disabled={isSubmittingResponse}
+                                    style={{
+                                      background: '#ef4444', color: 'white', border: 'none',
+                                      borderRadius: '6px', padding: '0.3rem 0.65rem',
+                                      fontSize: '0.72rem', fontWeight: '700', cursor: 'pointer'
+                                    }}
+                                  >
+                                    Reject
+                                  </button>
+                                </>
+                              ) : (
+                                <span style={{
+                                  fontSize: '0.68rem', fontWeight: '800', textTransform: 'uppercase',
+                                  color: n.actionStatus === 'accepted' ? '#10b981' : '#ef4444'
+                                }}>
+                                  ● {n.actionStatus}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          <div style={{ fontSize: '0.65rem', color: '#9ca3af', marginTop: '0.25rem' }}>
+                            {new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Profile dropdown */}
+            <div ref={profileRef} style={{ position: 'relative' }}>
+              <div className="user-profile" onClick={() => setIsDropdownOpen(!isDropdownOpen)}>
+                {userPhoto ? (
+                  <img src={userPhoto} alt="Profile" style={{ width: '30px', height: '30px', borderRadius: '50%', objectFit: 'cover' }} />
+                ) : (
+                  <div style={{ width: '30px', height: '30px', borderRadius: '50%', background: '#e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <User size={16} color="#6b7280" />
+                  </div>
+                )}
+                <span className="profile-name-text" style={{ fontWeight: '500', fontSize: '0.88rem' }}>Hi, {displayName}</span>
+                <span className="profile-role-badge" style={{
+                  fontSize: '0.68rem',
+                  background: 'var(--accent-yellow, #fbbf24)',
+                  color: '#111',
+                  padding: '0.15rem 0.45rem',
+                  borderRadius: '8px',
+                  fontWeight: '800',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  marginLeft: '0.4rem'
+                }}>{userRole}</span>
+                <ChevronDown size={14} color="#9ca3af" />
+              </div>
+
+              {isDropdownOpen && (
+                <div className="profile-dropdown" style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)', boxShadow: '0 4px 15px rgba(0, 0, 0, 0.1)' }}>
+
+                  {/* Settings — always visible for superadmin, otherwise controlled by prefs */}
+                  {showSettings && (
+                    <div className="dropdown-item" style={{ color: 'var(--text-dark)' }}
+                      onClick={() => { setIsDropdownOpen(false); navigate(settingsModule.path); }}>
+                      <span className="item-left" style={{ color: 'var(--text-dark)' }}>
+                        <SettingsIcon size={16} color="var(--text-dark)" /> Settings
+                      </span>
+                      <ChevronDown size={16} color="var(--text-muted)" style={{ transform: 'rotate(-90deg)' }} />
+                    </div>
+                  )}
+
+                  {/* Logout */}
+                  <div className="dropdown-item text-danger" style={{ color: '#ef4444' }} onClick={() => {
+                    setIsDropdownOpen(false);
+                    sessionStorage.removeItem('calRideUser');
+                    sessionStorage.removeItem('calRideUserRole');
+                    sessionStorage.removeItem('calRideVendorId');
+                    sessionStorage.removeItem('calRideDriverVendorId');
+                    sessionStorage.removeItem('calRideUserEmail');
+                    navigate('/login');
+                  }}>
+                    <span className="item-left" style={{ color: '#ef4444' }}>
+                      <LogOut size={16} color="#ef4444" /> Logout
+                    </span>
+                    <ChevronDown size={16} color="#ef4444" style={{ transform: 'rotate(-90deg)' }} />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Raise Ticket & Support (?) — Placed after SUPERADMIN profile badge with comfortable spacing */}
+            <div
+              className="support-header-btn"
+              onClick={() => navigate('/support-tickets')}
+              title="Raise Ticket / Support & Compliance"
+              style={{
+                position: 'relative', cursor: 'pointer', padding: '5px 11px',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem',
+                borderRadius: '20px', background: '#f3f4f6', transition: 'all 0.2s',
+                border: '1px solid #e5e7eb', marginLeft: '0.75rem', flexShrink: 0
+              }}
+              onMouseOver={(e) => { e.currentTarget.style.background = '#fffbe6'; e.currentTarget.style.borderColor = '#fbbf24'; e.currentTarget.style.transform = 'scale(1.05)'; }}
+              onMouseOut={(e) => { e.currentTarget.style.background = '#f3f4f6'; e.currentTarget.style.borderColor = '#e5e7eb'; e.currentTarget.style.transform = 'none'; }}
+            >
+              <HelpCircle size={17} color="#111827" />
+              <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#111827' }}>?</span>
+            </div>
+          </div>
+
+        </div>
+      </header>
+
+      {/* Sidebar Drawer for Mobile Navigation */}
+      {isSidebarOpen && (
+        <>
+          {/* Backdrop Scrim */}
+          <div
+            onClick={() => setIsSidebarOpen(false)}
             style={{
-              width: '100%', borderRadius: '8px', border: '1px solid #d1d5db',
-              padding: '0.75rem', fontSize: '0.85rem', outline: 'none',
-              fontFamily: 'inherit', resize: 'vertical', marginBottom: '1.25rem'
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              background: 'rgba(0,0,0,0.4)',
+              zIndex: 9999,
+              backdropFilter: 'blur(2px)'
             }}
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-            <button
-              onClick={() => setRejectingNotif(null)}
-              style={{
-                background: '#f3f4f6', color: '#4b5563', border: 'none',
-                padding: '0.55rem 1rem', borderRadius: '8px', fontWeight: '700',
-                fontSize: '0.82rem', cursor: 'pointer'
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              onClick={() => handleDriverResponse(rejectingNotif, 'rejected', rejectReason)}
-              disabled={!rejectReason.trim() || isSubmittingResponse}
-              style={{
-                background: rejectReason.trim() ? '#dc2626' : '#fca5a5',
-                color: 'white', border: 'none',
-                padding: '0.55rem 1rem', borderRadius: '8px', fontWeight: '700',
-                fontSize: '0.82rem', cursor: rejectReason.trim() ? 'pointer' : 'not-allowed'
-              }}
-            >
-              {isSubmittingResponse ? 'Submitting...' : 'Confirm Rejection'}
-            </button>
+          {/* Sidebar Drawer */}
+          <div
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              width: '280px',
+              height: '100vh',
+              background: 'var(--card-bg)',
+              boxShadow: '4px 0 25px rgba(0,0,0,0.15)',
+              zIndex: 10000,
+              display: 'flex',
+              flexDirection: 'column',
+              padding: '2rem 1.5rem',
+              animation: 'slideIn 0.25s ease-out',
+              borderRight: '1px solid var(--border-color)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <div className="header-logo" style={{ fontSize: '1.5rem' }}>
+                one<span style={{ color: 'var(--accent-yellow)' }}>mile</span>
+              </div>
+              <button
+                onClick={() => setIsSidebarOpen(false)}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-dark)' }}
+              >
+                <X size={22} />
+              </button>
+            </div>
+
+            {/* User Profile Summary Card inside Drawer */}
+            <div style={{
+              background: '#f9fafb', borderRadius: '12px', padding: '1rem',
+              marginBottom: '1.5rem', border: '1px solid #e5e7eb',
+              display: 'flex', alignItems: 'center', gap: '0.75rem'
+            }}>
+              <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#fbbf24', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', color: '#111' }}>
+                {displayName.charAt(0).toUpperCase()}
+              </div>
+              <div>
+                <div style={{ fontWeight: '800', fontSize: '0.9rem', color: '#111827' }}>{displayName}</div>
+                <span style={{ fontSize: '0.65rem', background: '#fbbf24', color: '#111', padding: '0.1rem 0.4rem', borderRadius: '6px', fontWeight: '800', textTransform: 'uppercase' }}>
+                  {userRole}
+                </span>
+              </div>
+            </div>
+
+            <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              {navModules.map(({ key, label, path, icon: Icon }) => (
+                <NavLink
+                  key={key}
+                  to={path}
+                  onClick={() => setIsSidebarOpen(false)}
+                  className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.75rem',
+                    padding: '0.85rem 1.25rem',
+                    borderRadius: '12px',
+                    fontWeight: '600',
+                    fontSize: '0.95rem',
+                    width: '100%',
+                    color: 'var(--text-dark)',
+                    transition: 'all 0.2s'
+                  }}
+                >
+                  <Icon size={18} /> {label}
+                </NavLink>
+              ))}
+            </nav>
           </div>
-        </div>
-      </div>
-    )}
-    {/* Driver Accept Assignment Modal (Boarding & Dropping points) */}
-    {acceptingNotif && (
-      <div style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 99999,
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem'
-      }}>
+        </>
+      )}
+
+      {/* Driver Rejection Reason Modal */}
+      {rejectingNotif && (
         <div style={{
-          background: 'white', borderRadius: '16px', padding: '1.75rem',
-          maxWidth: '440px', width: '100%', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)'
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 99999,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem'
         }}>
-          <h3 style={{ margin: '0 0 0.4rem 0', fontSize: '1.15rem', color: '#111827', fontWeight: '800' }}>
-            Accept Ride Assignment
-          </h3>
-          <p style={{ fontSize: '0.82rem', color: '#6b7280', margin: '0 0 1.25rem 0' }}>
-            Optionally specify exact boarding & drop-off locations for the passenger.
-          </p>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: '#374151', marginBottom: '0.3rem' }}>
-                Boarding Point (Optional)
-              </label>
-              <input
-                type="text"
-                value={boardingInput}
-                onChange={(e) => setBoardingInput(e.target.value)}
-                placeholder="e.g. Gate 2, Pickup Bay A, Main Lobby"
-                style={{
-                  width: '100%', borderRadius: '8px', border: '1px solid #d1d5db',
-                  padding: '0.6rem 0.75rem', fontSize: '0.85rem', outline: 'none'
-                }}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: '#374151', marginBottom: '0.3rem' }}>
-                Dropping Point (Optional)
-              </label>
-              <input
-                type="text"
-                value={droppingInput}
-                onChange={(e) => setDroppingInput(e.target.value)}
-                placeholder="e.g. Terminal 1, Building B Entrance"
-                style={{
-                  width: '100%', borderRadius: '8px', border: '1px solid #d1d5db',
-                  padding: '0.6rem 0.75rem', fontSize: '0.85rem', outline: 'none'
-                }}
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-            <button
-              onClick={() => setAcceptingNotif(null)}
+          <div style={{
+            background: 'white', borderRadius: '16px', padding: '1.75rem',
+            maxWidth: '420px', width: '100%', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)'
+          }}>
+            <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.15rem', color: '#111827', fontWeight: '800' }}>
+              Reject Ride Assignment
+            </h3>
+            <p style={{ fontSize: '0.83rem', color: '#6b7280', margin: '0 0 1rem 0' }}>
+              Please enter the reason for rejecting this assignment so the vendor can assign another driver.
+            </p>
+            <textarea
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="e.g. Vehicle maintenance, schedule conflict, route unavailable..."
+              rows={3}
               style={{
-                background: '#f3f4f6', color: '#4b5563', border: 'none',
-                padding: '0.55rem 1rem', borderRadius: '8px', fontWeight: '700',
-                fontSize: '0.82rem', cursor: 'pointer'
+                width: '100%', borderRadius: '8px', border: '1px solid #d1d5db',
+                padding: '0.75rem', fontSize: '0.85rem', outline: 'none',
+                fontFamily: 'inherit', resize: 'vertical', marginBottom: '1.25rem'
               }}
-            >
-              Cancel
-            </button>
-            <button
-              onClick={() => handleDriverResponse(acceptingNotif, 'accepted', { boardingPoint: boardingInput, droppingPoint: droppingInput })}
-              disabled={isSubmittingResponse}
-              style={{
-                background: '#10b981', color: 'white', border: 'none',
-                padding: '0.55rem 1.25rem', borderRadius: '8px', fontWeight: '700',
-                fontSize: '0.82rem', cursor: 'pointer'
-              }}
-            >
-              {isSubmittingResponse ? 'Accepting...' : 'Confirm & Accept'}
-            </button>
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <button
+                onClick={() => setRejectingNotif(null)}
+                style={{
+                  background: '#f3f4f6', color: '#4b5563', border: 'none',
+                  padding: '0.55rem 1rem', borderRadius: '8px', fontWeight: '700',
+                  fontSize: '0.82rem', cursor: 'pointer'
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleDriverResponse(rejectingNotif, 'rejected', rejectReason)}
+                disabled={!rejectReason.trim() || isSubmittingResponse}
+                style={{
+                  background: rejectReason.trim() ? '#dc2626' : '#fca5a5',
+                  color: 'white', border: 'none',
+                  padding: '0.55rem 1rem', borderRadius: '8px', fontWeight: '700',
+                  fontSize: '0.82rem', cursor: rejectReason.trim() ? 'pointer' : 'not-allowed'
+                }}
+              >
+                {isSubmittingResponse ? 'Submitting...' : 'Confirm Rejection'}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    )}
-  </>
+      )}
+      {/* Driver Accept Assignment Modal (Boarding & Dropping points) */}
+      {acceptingNotif && (
+        <div style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 99999,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem'
+        }}>
+          <div style={{
+            background: 'white', borderRadius: '16px', padding: '1.75rem',
+            maxWidth: '440px', width: '100%', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)'
+          }}>
+            <h3 style={{ margin: '0 0 0.4rem 0', fontSize: '1.15rem', color: '#111827', fontWeight: '800' }}>
+              Accept Ride Assignment
+            </h3>
+            <p style={{ fontSize: '0.82rem', color: '#6b7280', margin: '0 0 1.25rem 0' }}>
+              Optionally specify exact boarding & drop-off locations for the passenger.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: '#374151', marginBottom: '0.3rem' }}>
+                  Boarding Point (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={boardingInput}
+                  onChange={(e) => setBoardingInput(e.target.value)}
+                  placeholder="e.g. Gate 2, Pickup Bay A, Main Lobby"
+                  style={{
+                    width: '100%', borderRadius: '8px', border: '1px solid #d1d5db',
+                    padding: '0.6rem 0.75rem', fontSize: '0.85rem', outline: 'none'
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: '#374151', marginBottom: '0.3rem' }}>
+                  Dropping Point (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={droppingInput}
+                  onChange={(e) => setDroppingInput(e.target.value)}
+                  placeholder="e.g. Terminal 1, Building B Entrance"
+                  style={{
+                    width: '100%', borderRadius: '8px', border: '1px solid #d1d5db',
+                    padding: '0.6rem 0.75rem', fontSize: '0.85rem', outline: 'none'
+                  }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <button
+                onClick={() => setAcceptingNotif(null)}
+                style={{
+                  background: '#f3f4f6', color: '#4b5563', border: 'none',
+                  padding: '0.55rem 1rem', borderRadius: '8px', fontWeight: '700',
+                  fontSize: '0.82rem', cursor: 'pointer'
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleDriverResponse(acceptingNotif, 'accepted', { boardingPoint: boardingInput, droppingPoint: droppingInput })}
+                disabled={isSubmittingResponse}
+                style={{
+                  background: '#10b981', color: 'white', border: 'none',
+                  padding: '0.55rem 1.25rem', borderRadius: '8px', fontWeight: '700',
+                  fontSize: '0.82rem', cursor: 'pointer'
+                }}
+              >
+                {isSubmittingResponse ? 'Accepting...' : 'Confirm & Accept'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 };
 

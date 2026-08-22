@@ -493,7 +493,7 @@ const Bookings = () => {
                         ⏳ Awaiting Driver Acceptance
                       </span>
                     )}
-                    {assignedDriverId && booking.driverAcceptance === 'accepted' && (
+                    {assignedDriverId && booking.driverAcceptance === 'accepted' && booking.status !== 'completed' && booking.status !== 'pickedup' && (
                       <span style={{ display: 'inline-block', marginTop: '0.4rem', background: '#d1fae5', color: '#065f46', padding: '0.25rem 0.5rem', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 'bold' }}>
                         ✅ Driver Confirmed
                       </span>

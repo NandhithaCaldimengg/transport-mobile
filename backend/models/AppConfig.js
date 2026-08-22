@@ -46,13 +46,25 @@ const appConfigSchema = new mongoose.Schema({
     type: String,
     default: 'support@calems.com'
   },
+  bookingsEmail: {
+    type: String,
+    default: 'bookings@calems.com'
+  },
   emailNotifications: {
     type: Boolean,
     default: true
   },
+  supportTicketCategories: {
+    type: [String],
+    default: []
+  },
   fares: [fareSchema],
   announcements: [announcementSchema],
-  rules: [ruleSchema]
+  rules: [ruleSchema],
+  modulePrefs: {
+    type: mongoose.Schema.Types.Mixed,
+    default: {}
+  }
 }, { timestamps: true });
 
 appConfigSchema.index({ tenant: 1, emsTenantId: 1 }, { unique: true });

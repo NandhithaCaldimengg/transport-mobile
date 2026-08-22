@@ -35,6 +35,10 @@ const bookingSchema = new mongoose.Schema({
     type: String,
     default: 'Employee'
   },
+  passengerEmail: {
+    type: String,
+    default: ''
+  },
   status: {
     type: String,
     enum: ['upcoming', 'pickedup', 'completed', 'canceled'],

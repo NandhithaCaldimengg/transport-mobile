@@ -56,37 +56,37 @@ const Dashboard = () => {
     try {
       const dt = new Date(d);
       return dt.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })
-             + ' • ' + dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+        + ' • ' + dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
     } catch { return d; }
   };
 
   const downloadPDF = (ride) => {
     const doc = new jsPDF();
-    
+
     doc.setFont("helvetica", "bold");
     doc.setFontSize(22);
     doc.setTextColor(17, 24, 39);
     doc.text("calRide - Booking Receipt", 14, 25);
-    
+
     doc.setDrawColor(229, 231, 235);
     doc.setLineWidth(0.5);
     doc.line(14, 30, 196, 30);
-    
+
     doc.setFontSize(10);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(156, 163, 175);
     doc.text(`Booking Ref: ${ride.bookingId || 'N/A'}`, 14, 36);
     doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 42);
-    
+
     doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(17, 24, 39);
     doc.text("Ride Information", 14, 52);
-    
+
     doc.setFontSize(11);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(55, 65, 81);
-    
+
     let y = 60;
     const drawRow = (label, value) => {
       doc.setFont("helvetica", "bold");
@@ -95,7 +95,7 @@ const Dashboard = () => {
       doc.text(String(value || '—'), 70, y);
       y += 8;
     };
-    
+
     drawRow("Passenger Name:", ride.passengerName);
     drawRow("Vehicle Category:", ride.vehicleType);
     drawRow("Status:", ride.status);
@@ -107,7 +107,7 @@ const Dashboard = () => {
     drawRow("Number of Passengers:", ride.passengers);
     drawRow("Selected Seat(s):", ride.selectedSeat);
     drawRow("Payment Method:", ride.paymentMethod);
-    
+
     if (ride.assignedVendor) {
       y += 4;
       doc.setFont("helvetica", "bold");
@@ -121,7 +121,7 @@ const Dashboard = () => {
       drawRow("Vendor Name:", vName);
       if (vType) drawRow("Service Type:", vType);
     }
-    
+
     if (ride.assignedDriver) {
       y += 4;
       doc.setFont("helvetica", "bold");
@@ -138,12 +138,12 @@ const Dashboard = () => {
         drawRow("Picked Up Time:", fmt(ride.updatedAt));
       }
     }
-    
+
     doc.setFont("helvetica", "italic");
     doc.setFontSize(9);
     doc.setTextColor(156, 163, 175);
     doc.text("Thank you for riding with calRide. Have a safe journey!", 14, y + 10);
-    
+
     doc.save(`calRide-Booking-${ride.bookingId || 'receipt'}.pdf`);
   };
 
@@ -179,7 +179,7 @@ const Dashboard = () => {
   // Client-side filtering logic
   const filteredBookings = allBookings.filter(b => {
     const query = search.toLowerCase();
-    const matchesSearch = !query || 
+    const matchesSearch = !query ||
       (b.passengerName || '').toLowerCase().includes(query) ||
       (b.bookingId || '').toLowerCase().includes(query) ||
       (b.pickup || '').toLowerCase().includes(query) ||
@@ -343,15 +343,15 @@ const Dashboard = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-      
+
       {/* Page Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h2 style={{ fontSize: '1.8rem', fontWeight: '800', color: 'var(--text-dark)', margin: '0 0 0.25rem 0' }}>Dashboard</h2>
           <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: 0 }}>Overview of bookings, vehicles, drivers, and vendors.</p>
         </div>
-        
-        <button 
+
+        <button
           onClick={handleDownload}
           style={{
             display: 'flex',
@@ -391,7 +391,7 @@ const Dashboard = () => {
           <h4 style={{ fontSize: '0.95rem', fontWeight: '800', margin: 0, color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <SlidersHorizontal size={16} /> Filter & Customization
           </h4>
-          <button 
+          <button
             onClick={clearFilters}
             style={{
               background: 'none',
@@ -415,7 +415,7 @@ const Dashboard = () => {
           {/* View Tab Selector Dropdown */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
             <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>View Report / List</label>
-            <select 
+            <select
               value={viewTab}
               onChange={(e) => { setViewTab(e.target.value); clearFilters(); }}
               style={{
@@ -440,13 +440,13 @@ const Dashboard = () => {
           {/* Text Search - universal to all tabs */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
             <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>Search Query</label>
-            <input 
-              type="text" 
+            <input
+              type="text"
               placeholder={
                 viewTab === 'bookings' ? "Name, ID, pickup, destination..." :
-                viewTab === 'vendors' ? "Name, email, phone, address..." :
-                "Name, email, phone, license..."
-              } 
+                  viewTab === 'vendors' ? "Name, email, phone, address..." :
+                    "Name, email, phone, license..."
+              }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{
@@ -466,7 +466,7 @@ const Dashboard = () => {
               {/* Role Filter */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>Passenger Role</label>
-                <select 
+                <select
                   value={roleFilter}
                   onChange={(e) => setRoleFilter(e.target.value)}
                   style={{
@@ -490,7 +490,7 @@ const Dashboard = () => {
               {/* Status Filter */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>Status</label>
-                <select 
+                <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
                   style={{
@@ -514,7 +514,7 @@ const Dashboard = () => {
               {/* Vehicle Filter */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>Vehicle Type</label>
-                <select 
+                <select
                   value={vehicleFilter}
                   onChange={(e) => setVehicleFilter(e.target.value)}
                   style={{
@@ -537,7 +537,7 @@ const Dashboard = () => {
               {/* Payment Filter */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>Payment Method</label>
-                <select 
+                <select
                   value={paymentFilter}
                   onChange={(e) => setPaymentFilter(e.target.value)}
                   style={{
@@ -560,8 +560,8 @@ const Dashboard = () => {
               {/* Date Filter */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>Date</label>
-                <input 
-                  type="date" 
+                <input
+                  type="date"
                   value={dateFilter}
                   onChange={(e) => setDateFilter(e.target.value)}
                   style={{
@@ -589,7 +589,7 @@ const Dashboard = () => {
         padding: '2rem',
         boxShadow: '0 4px 20px rgba(0,0,0,0.02)'
       }}>
-        
+
         {/* Bookings View */}
         {viewTab === 'bookings' && (
           <>

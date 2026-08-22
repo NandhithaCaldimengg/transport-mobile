@@ -61,7 +61,7 @@ const AppContent = () => {
     }
   };
 
-//host
+  //host
 
 
   const [bookingDetails, setBookingDetails] = useState({
@@ -90,7 +90,7 @@ const AppContent = () => {
 
   const handleBookingSubmit = async (e) => {
     e.preventDefault();
-    
+
     // Validate if enough seats exist in total
     const activeCat = bookingDetails.category || (fleetVehicles[0]?.name || '');
     const selectedVehicleObj = fleetVehicles.find(v => v.name === activeCat);
@@ -122,6 +122,7 @@ const AppContent = () => {
           price: 25, // flat estimate for modal booking
           paymentMethod: 'Salary Deduction',
           passengerName: sessionStorage.getItem('calRideUser') || 'Employee',
+          passengerEmail: sessionStorage.getItem('calRideUserEmail') || (sessionStorage.getItem('calRideUser')?.includes('@') ? sessionStorage.getItem('calRideUser') : ''),
           selectedSeat: selectedSeats.join(', ')
         })
       });
@@ -194,7 +195,7 @@ const AppContent = () => {
 
       // Resolve role and vendorId dynamically for the active user (URL or session)
       sessionStorage.setItem('calRideUser', userVal);
-      const url = tenantVal 
+      const url = tenantVal
         ? `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/user-role/${userVal}?tenant=${tenantVal}`
         : `${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/user-role/${userVal}`;
       fetch(url)

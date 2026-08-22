@@ -27,9 +27,9 @@ import React from 'react';
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
 const Bookings = React.lazy(() => import('./pages/Bookings'));
 const Vehicles = React.lazy(() => import('./pages/Vehicles'));
-const Profile  = React.lazy(() => import('./pages/Profile'));
-const OneMile  = React.lazy(() => import('./pages/OneMile'));
-const Vendors  = React.lazy(() => import('./pages/Vendors'));
+const Profile = React.lazy(() => import('./pages/Profile'));
+const OneMile = React.lazy(() => import('./pages/OneMile'));
+const Vendors = React.lazy(() => import('./pages/Vendors'));
 const Settings = React.lazy(() => import('./pages/Settings'));
 const TransportPersonnel = React.lazy(() => import('./pages/TransportPersonnel'));
 const Configurations = React.lazy(() => import('./pages/Configurations'));
@@ -40,124 +40,117 @@ const SupportTickets = React.lazy(() => import('./pages/SupportTickets'));
 // ─────────────────────────────────────────────────────────────────────
 export const MODULE_REGISTRY = [
   {
-    key:       'dashboard',
-    label:     'Dashboard',
-    path:      '/dashboard',
-    icon:      LayoutDashboard,
+    key: 'dashboard',
+    label: 'Dashboard',
+    path: '/dashboard',
+    icon: LayoutDashboard,
     component: Dashboard,
-    inNav:     true,
+    inNav: true,
   },
   {
-    key:       'bookings',
-    label:     'Bookings',
-    path:      '/bookings',
-    icon:      Calendar,
+    key: 'bookings',
+    label: 'Bookings',
+    path: '/bookings',
+    icon: Calendar,
     component: Bookings,
-    inNav:     true,
+    inNav: true,
   },
   {
-    key:       'fleet',
-    label:     'Fleet',
-    path:      '/vehicles',
-    icon:      Car,
+    key: 'fleet',
+    label: 'Fleet',
+    path: '/vehicles',
+    icon: Car,
     component: Vehicles,
-    inNav:     true,
+    inNav: true,
   },
   {
-    key:       'profile',
-    label:     'Profile',
-    path:      '/profile',
-    icon:      User,
+    key: 'profile',
+    label: 'Profile',
+    path: '/profile',
+    icon: User,
     component: Profile,
-    inNav:     true,
+    inNav: true,
   },
   {
-    key:       'oneMile',
-    label:     'One Mile',
-    path:      '/onemile',
-    icon:      MapPin,
+    key: 'oneMile',
+    label: 'One Mile',
+    path: '/onemile',
+    icon: MapPin,
     component: OneMile,
-    inNav:     false,
+    inNav: false,
   },
   {
-    key:       'vendors',
-    label:     'Vendors',
-    path:      '/vendors',
-    icon:      Briefcase,
+    key: 'vendors',
+    label: 'Vendors',
+    path: '/vendors',
+    icon: Briefcase,
     component: Vendors,
-    inNav:     true,
+    inNav: true,
   },
   {
-    key:       'settings',
-    label:     'Settings',
-    path:      '/settings',
-    icon:      SettingsIcon,
+    key: 'settings',
+    label: 'Settings',
+    path: '/settings',
+    icon: SettingsIcon,
     component: Settings,
-    inNav:     false,   // appears in profile dropdown, not top nav
+    inNav: false,   // appears in profile dropdown, not top nav
   },
   {
-    key:       'personnel',
-    label:     'Fleet Personnel',
-    path:      '/personnel',
-    icon:      User,
+    key: 'personnel',
+    label: 'Fleet Personnel',
+    path: '/personnel',
+    icon: User,
     component: TransportPersonnel,
-    inNav:     true,
+    inNav: true,
   },
   {
-    key:       'configurations',
-    label:     'Configurations',
-    path:      '/configurations',
-    icon:      Sliders,
+    key: 'configurations',
+    label: 'Configurations',
+    path: '/configurations',
+    icon: Sliders,
     component: Configurations,
-    inNav:     true,
+    inNav: true,
   },
   {
-    key:       'supportTickets',
-    label:     'Raise Ticket & Support',
-    path:      '/support-tickets',
-    icon:      HelpCircle,
+    key: 'supportTickets',
+    label: 'Raise Ticket & Support',
+    path: '/support-tickets',
+    icon: HelpCircle,
     component: SupportTickets,
-    inNav:     false,
+    inNav: false,
   },
   {
-    key:       'pref_supportEmail',
-    label:     'Settings: Support & Ticket Mail',
-    path:      '/settings/support-email',
-    icon:      Mail,
+    key: 'pref_supportEmail',
+    label: 'Settings: Support & Ticket Mail',
+    path: '/settings/support-email',
+    icon: Mail,
     component: null,
-    inNav:     false,
+    inNav: false,
   },
   {
-    key:       'pref_transportAssociate',
-    label:     'Settings: Transport Associate',
-    path:      '/settings/transport-associate',
-    icon:      Briefcase,
+    key: 'pref_transportAssociate',
+    label: 'Settings: Transport Associate',
+    path: '/settings/transport-associate',
+    icon: Briefcase,
     component: null,
-    inNav:     false,
+    inNav: false,
   },
   {
-    key:       'pref_appearance',
-    label:     'Settings: App Appearance',
-    path:      '/settings/appearance',
-    icon:      Eye,
+    key: 'pref_appearance',
+    label: 'Settings: App Appearance',
+    path: '/settings/appearance',
+    icon: Eye,
     component: null,
-    inNav:     false,
+    inNav: false,
   },
+
   {
-    key:       'pref_vehicleCategories',
-    label:     'Settings: Vehicle Categories',
-    path:      '/settings/vehicle-categories',
-    icon:      Car,
+    key: 'pref_clearData',
+    label: 'Settings: Clear All Data',
+    path: '/settings/clear-data',
+    icon: Trash2,
     component: null,
-    inNav:     false,
-  },
-  {
-    key:       'pref_clearData',
-    label:     'Settings: Clear All Data',
-    path:      '/settings/clear-data',
-    icon:      Trash2,
-    component: null,
-    inNav:     false,
+    inNav: false,
   },
 ];
 // ─────────────────────────────────────────────────────────────────────
@@ -172,8 +165,8 @@ export const buildDefaultPrefs = () =>
 export const roleToType = (role) => {
   if (!role) return 'employee';
   const r = role.toLowerCase().trim();
-  if (r === 'vendor')                                             return 'vendor';
-  if (r === 'driver')                                             return 'driver';
+  if (r === 'vendor') return 'vendor';
+  if (r === 'driver') return 'driver';
   if (r === 'transport_executive' || r === 'transport executive') return 'transport_executive';
   // employees, passengers, any EMS staff default to 'employee'
   return 'employee';
@@ -184,8 +177,15 @@ export const loadPrefsForType = (type) => {
   const defaults = buildDefaultPrefs();
   try {
     const raw = localStorage.getItem(`calRideModulePrefs_${type}`);
-    if (!raw) return defaults;
+    if (!raw) {
+      syncPrefsFromApi(type);
+      return defaults;
+    }
     const parsed = JSON.parse(raw);
+    
+    // Background sync to ensure we have the latest
+    syncPrefsFromApi(type);
+    
     // Merge: new modules from registry get default values automatically
     return { ...defaults, ...parsed };
   } catch {
@@ -193,9 +193,46 @@ export const loadPrefsForType = (type) => {
   }
 };
 
+/** Sync preferences from backend API (runs in background) */
+export const syncPrefsFromApi = async (type) => {
+  try {
+    const tenantId = sessionStorage.getItem('calRideUserTenant');
+    const headers = {};
+    if (tenantId) headers['x-tenant-id'] = tenantId;
+
+    const res = await fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/preferences/${type}`, { headers });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.preferences && Object.keys(data.preferences).length > 0) {
+        const defaults = buildDefaultPrefs();
+        const merged = { ...defaults, ...data.preferences };
+        const currentRaw = localStorage.getItem(`calRideModulePrefs_${type}`);
+        const newRaw = JSON.stringify(merged);
+        if (currentRaw !== newRaw) {
+          localStorage.setItem(`calRideModulePrefs_${type}`, newRaw);
+          window.dispatchEvent(new CustomEvent('modulePrefsChanged', { detail: { type } }));
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Failed to sync preferences from API', err);
+  }
+};
 
 /** Helper: save prefs and notify Header */
 export const savePrefsForType = (type, prefs) => {
   localStorage.setItem(`calRideModulePrefs_${type}`, JSON.stringify(prefs));
   window.dispatchEvent(new CustomEvent('modulePrefsChanged', { detail: { type } }));
+  
+  const tenantId = sessionStorage.getItem('calRideUserTenant');
+  const headers = { 'Content-Type': 'application/json' };
+  if (tenantId) headers['x-tenant-id'] = tenantId;
+
+  // Push to backend API
+  fetch(`${window.API_BASE_URL || 'https://ems-transport.onrender.com'}/api/preferences/${type}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ preferences: prefs })
+  }).catch(err => console.error('Failed to push preferences to API', err));
 };
+

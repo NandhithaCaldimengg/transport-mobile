@@ -168,208 +168,208 @@ const Login = () => {
           padding: '3.5rem 3rem',
           boxSizing: 'border-box',
         }}>
-        {/* Brand/Header */}
-        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <div style={{ 
-            display: 'inline-flex', 
-            alignItems: 'center', 
-            justifyContent: 'center', 
-            width: '56px', 
-            height: '56px', 
-            background: '#fffbeb', 
-            borderRadius: '16px',
-            marginBottom: '1rem',
-            border: '1px solid #fef3c7'
-          }}>
-            <Car size={28} color="#d97706" />
-          </div>
-          <h2 style={{ fontSize: '1.8rem', fontWeight: '800', color: 'var(--text-dark, #111827)', margin: '0 0 0.5rem 0' }}>
-            one<span style={{ color: '#fbbf24' }}>mile</span> Partner Portal
-          </h2>
-          <p style={{ fontSize: '0.9rem', color: 'var(--text-muted, #6b7280)', margin: 0 }}>
-            Sign in to access your ride scheduling platform
-          </p>
-        </div>
-
-        {/* Error Banner */}
-        {error && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            background: '#fef2f2',
-            border: '1px solid #fee2e2',
-            color: '#dc2626',
-            padding: '0.85rem 1rem',
-            borderRadius: '12px',
-            fontSize: '0.85rem',
-            fontWeight: '600',
-            marginBottom: '1.5rem',
-          }}>
-            <AlertCircle size={16} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#4b5563' }}>
-              Organization Name
-            </label>
-            <div style={{ position: 'relative' }}>
-              <input
-                type="text"
-                required
-                placeholder="e.g. salesforce"
-                value={tenant}
-                onChange={(e) => setTenant(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.85rem 1rem 0.85rem 2.5rem',
-                  borderRadius: '12px',
-                  border: '1px solid var(--border-color, #e5e7eb)',
-                  fontSize: '0.95rem',
-                  background: '#ffffff',
-                  color: 'var(--text-dark, #111827)',
-                  boxSizing: 'border-box',
-                  outline: 'none',
-                  transition: 'border-color 0.2s, box-shadow 0.2s',
-                }}
-              />
-              <Building size={18} color="#9ca3af" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
-            </div>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#4b5563' }}>
-              Username or Email
-            </label>
-            <div style={{ position: 'relative' }}>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Sujitha or suji"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.85rem 1rem 0.85rem 2.5rem',
-                  borderRadius: '12px',
-                  border: '1px solid var(--border-color, #e5e7eb)',
-                  outline: 'none',
-                  fontSize: '0.95rem',
-                  boxSizing: 'border-box',
-                  transition: 'border-color 0.2s',
-                }}
-                onFocus={(e) => e.target.style.borderColor = '#fbbf24'}
-                onBlur={(e) => e.target.style.borderColor = 'var(--border-color, #e5e7eb)'}
-              />
-              <User size={18} color="#9ca3af" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
-            </div>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#4b5563' }}>
-              Password
-            </label>
-            <div style={{ position: 'relative' }}>
-              <input
-                type={showPassword ? "text" : "password"}
-                placeholder="•••••••• (Optional for Passengers)"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.85rem 2.5rem 0.85rem 2.5rem',
-                  borderRadius: '12px',
-                  border: '1px solid var(--border-color, #e5e7eb)',
-                  outline: 'none',
-                  fontSize: '0.95rem',
-                  boxSizing: 'border-box',
-                  transition: 'border-color 0.2s',
-                }}
-                onFocus={(e) => e.target.style.borderColor = '#fbbf24'}
-                onBlur={(e) => e.target.style.borderColor = 'var(--border-color, #e5e7eb)'}
-              />
-              <Lock size={18} color="#9ca3af" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: 'absolute',
-                  right: '0.85rem',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {showPassword ? <EyeOff size={18} color="#9ca3af" /> : <Eye size={18} color="#9ca3af" />}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            style={{
-              background: '#fbbf24',
-              color: '#111',
-              border: 'none',
-              padding: '1rem',
-              borderRadius: '50px',
-              fontWeight: '800',
-              fontSize: '1rem',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              marginTop: '0.5rem',
-              opacity: loading ? 0.7 : 1,
-              boxShadow: '0 4px 14px rgba(251, 191, 36, 0.3)',
-              transition: 'transform 0.2s, box-shadow 0.2s',
-            }}
-            onMouseOver={(e) => {
-              if (!loading) {
-                e.currentTarget.style.transform = 'translateY(-1px)';
-                e.currentTarget.style.boxShadow = '0 6px 20px rgba(251, 191, 36, 0.4)';
-              }
-            }}
-            onMouseOut={(e) => {
-              if (!loading) {
-                e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.boxShadow = '0 4px 14px rgba(251, 191, 36, 0.3)';
-              }
-            }}
-          >
-            {loading ? 'Signing In...' : 'Sign In'}
-          </button>
-        </form>
-
-        {/* Back option under sign in button */}
-        <div style={{ textAlign: 'center', marginTop: '1.75rem', borderTop: '1px solid #f3f4f6', paddingTop: '1.25rem' }}>
-          <button
-            onClick={() => navigate('/')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#9ca3af',
-              fontSize: '0.95rem',
-              fontWeight: '600',
-              cursor: 'pointer',
+          {/* Brand/Header */}
+          <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+            <div style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.4rem',
-              transition: 'all 0.2s'
-            }}
-            onMouseOver={(e) => { e.currentTarget.style.color = '#4b5563'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
-            onMouseOut={(e) => { e.currentTarget.style.color = '#9ca3af'; e.currentTarget.style.transform = 'translateY(0)'; }}
-          >
-            ← Back to Home
-          </button>
-        </div>
+              justifyContent: 'center',
+              width: '56px',
+              height: '56px',
+              background: '#fffbeb',
+              borderRadius: '16px',
+              marginBottom: '1rem',
+              border: '1px solid #fef3c7'
+            }}>
+              <Car size={28} color="#d97706" />
+            </div>
+            <h2 style={{ fontSize: '1.8rem', fontWeight: '800', color: 'var(--text-dark, #111827)', margin: '0 0 0.5rem 0' }}>
+              one<span style={{ color: '#fbbf24' }}>mile</span> Partner Portal
+            </h2>
+            <p style={{ fontSize: '0.9rem', color: 'var(--text-muted, #6b7280)', margin: 0 }}>
+              Sign in to access your ride scheduling platform
+            </p>
+          </div>
+
+          {/* Error Banner */}
+          {error && (
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              background: '#fef2f2',
+              border: '1px solid #fee2e2',
+              color: '#dc2626',
+              padding: '0.85rem 1rem',
+              borderRadius: '12px',
+              fontSize: '0.85rem',
+              fontWeight: '600',
+              marginBottom: '1.5rem',
+            }}>
+              <AlertCircle size={16} />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#4b5563' }}>
+                Organization Name
+              </label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. salesforce"
+                  value={tenant}
+                  onChange={(e) => setTenant(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '0.85rem 1rem 0.85rem 2.5rem',
+                    borderRadius: '12px',
+                    border: '1px solid var(--border-color, #e5e7eb)',
+                    fontSize: '0.95rem',
+                    background: '#ffffff',
+                    color: 'var(--text-dark, #111827)',
+                    boxSizing: 'border-box',
+                    outline: 'none',
+                    transition: 'border-color 0.2s, box-shadow 0.2s',
+                  }}
+                />
+                <Building size={18} color="#9ca3af" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#4b5563' }}>
+                Username or Email
+              </label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Sujitha or suji"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '0.85rem 1rem 0.85rem 2.5rem',
+                    borderRadius: '12px',
+                    border: '1px solid var(--border-color, #e5e7eb)',
+                    outline: 'none',
+                    fontSize: '0.95rem',
+                    boxSizing: 'border-box',
+                    transition: 'border-color 0.2s',
+                  }}
+                  onFocus={(e) => e.target.style.borderColor = '#fbbf24'}
+                  onBlur={(e) => e.target.style.borderColor = 'var(--border-color, #e5e7eb)'}
+                />
+                <User size={18} color="#9ca3af" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: '#4b5563' }}>
+                Password
+              </label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type={showPassword ? "text" : "password"}
+                  placeholder="•••••••• (Optional for Passengers)"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '0.85rem 2.5rem 0.85rem 2.5rem',
+                    borderRadius: '12px',
+                    border: '1px solid var(--border-color, #e5e7eb)',
+                    outline: 'none',
+                    fontSize: '0.95rem',
+                    boxSizing: 'border-box',
+                    transition: 'border-color 0.2s',
+                  }}
+                  onFocus={(e) => e.target.style.borderColor = '#fbbf24'}
+                  onBlur={(e) => e.target.style.borderColor = 'var(--border-color, #e5e7eb)'}
+                />
+                <Lock size={18} color="#9ca3af" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  style={{
+                    position: 'absolute',
+                    right: '0.85rem',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {showPassword ? <EyeOff size={18} color="#9ca3af" /> : <Eye size={18} color="#9ca3af" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              style={{
+                background: '#fbbf24',
+                color: '#111',
+                border: 'none',
+                padding: '1rem',
+                borderRadius: '50px',
+                fontWeight: '800',
+                fontSize: '1rem',
+                cursor: loading ? 'not-allowed' : 'pointer',
+                marginTop: '0.5rem',
+                opacity: loading ? 0.7 : 1,
+                boxShadow: '0 4px 14px rgba(251, 191, 36, 0.3)',
+                transition: 'transform 0.2s, box-shadow 0.2s',
+              }}
+              onMouseOver={(e) => {
+                if (!loading) {
+                  e.currentTarget.style.transform = 'translateY(-1px)';
+                  e.currentTarget.style.boxShadow = '0 6px 20px rgba(251, 191, 36, 0.4)';
+                }
+              }}
+              onMouseOut={(e) => {
+                if (!loading) {
+                  e.currentTarget.style.transform = 'translateY(0)';
+                  e.currentTarget.style.boxShadow = '0 4px 14px rgba(251, 191, 36, 0.3)';
+                }
+              }}
+            >
+              {loading ? 'Signing In...' : 'Sign In'}
+            </button>
+          </form>
+
+          {/* Back option under sign in button */}
+          <div style={{ textAlign: 'center', marginTop: '1.75rem', borderTop: '1px solid #f3f4f6', paddingTop: '1.25rem' }}>
+            <button
+              onClick={() => navigate('/')}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#9ca3af',
+                fontSize: '0.95rem',
+                fontWeight: '600',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                transition: 'all 0.2s'
+              }}
+              onMouseOver={(e) => { e.currentTarget.style.color = '#4b5563'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+              onMouseOut={(e) => { e.currentTarget.style.color = '#9ca3af'; e.currentTarget.style.transform = 'translateY(0)'; }}
+            >
+              ← Back to Home
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -11,7 +11,7 @@ const DEFAULT_CATEGORIES = ['Cabs', 'Shuttles', 'Buses', 'Other'];
 // ── Horizontal scrollable row ──────────────────────────────────────
 const CategoryRow = ({ category, vehicles, isVendor, onDelete }) => {
   const scrollRef = useRef(null);
-  const [showLeft, setShowLeft]   = useState(false);
+  const [showLeft, setShowLeft] = useState(false);
   const [showRight, setShowRight] = useState(false);
 
   const handleScroll = () => {
@@ -78,7 +78,7 @@ const CategoryRow = ({ category, vehicles, isVendor, onDelete }) => {
                   <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700' }}>{v.name}</h4>
                 </div>
                 <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>
-                  {v.seats} Seats • {v.luggage} Luggage{v.plateNumber ? ` • ${v.plateNumber}` : ''}
+                  {v.seats} Seats • {v.luggage} Luggage • {v.plateNumber || 'MH 01 AB 1234'}
                 </span>
                 {v.price > 0 && (
                   <span style={{ fontSize: '0.85rem', fontWeight: '800', color: '#059669', marginBottom: '0.3rem' }}>
@@ -112,7 +112,7 @@ const makeEmptyForm = (categories) => ({
 
 const AddVehicleModal = ({ onClose, onSave, saving, categories }) => {
   const [form, setForm] = useState(makeEmptyForm(categories));
-  const [err, setErr]   = useState('');
+  const [err, setErr] = useState('');
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -122,9 +122,9 @@ const AddVehicleModal = ({ onClose, onSave, saving, categories }) => {
     setErr('');
     onSave({
       ...form,
-      seats:   Number(form.seats || 0),
+      seats: Number(form.seats || 0),
       luggage: Number(form.luggage || 0),
-      price:   Number(form.price || 0),
+      price: Number(form.price || 0),
     });
   };
 
@@ -248,14 +248,14 @@ const AddVehicleModal = ({ onClose, onSave, saving, categories }) => {
 const Vehicles = () => {
   const [vehicles, setVehicles] = useState([]);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
-  const [loading, setLoading]   = useState(true);
+  const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
-  const [saving, setSaving]       = useState(false);
+  const [saving, setSaving] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(null); // id to confirm delete
 
-  const isVendor  = sessionStorage.getItem('calRideUserRole') === 'vendor';
-  const isDriver  = sessionStorage.getItem('calRideUserRole') === 'driver';
-  const vendorId  = isDriver 
+  const isVendor = sessionStorage.getItem('calRideUserRole') === 'vendor';
+  const isDriver = sessionStorage.getItem('calRideUserRole') === 'driver';
+  const vendorId = isDriver
     ? (sessionStorage.getItem('calRideDriverVendorId') || '')
     : (sessionStorage.getItem('calRideVendorId') || '');
 
@@ -265,7 +265,7 @@ const Vehicles = () => {
     try {
       // Vendors and drivers see only their own vehicles; employees see all
       const url = (isVendor || isDriver) && vendorId ? `${API}?vendorId=${vendorId}` : API;
-      const res  = await fetch(url);
+      const res = await fetch(url);
       const data = await res.json();
       if (Array.isArray(data)) {
         setVehicles(data);
