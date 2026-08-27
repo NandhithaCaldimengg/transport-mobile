@@ -39,6 +39,10 @@ const bookingSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  passengerId: {
+    type: String,
+    default: ''
+  },
   status: {
     type: String,
     enum: ['upcoming', 'pickedup', 'completed', 'canceled'],
@@ -84,6 +88,11 @@ const bookingSchema = new mongoose.Schema({
   driverRejectionReason: {
     type: String,
     default: ''
+  },
+  declinedDriver: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Driver',
+    default: null
   },
   executiveRejectionReason: {
     type: String,

@@ -219,7 +219,8 @@ const BookingWidget = ({ onClose }) => {
           paymentMethod,
           selectedSeat,
           passengerName: sessionStorage.getItem('calRideUserName') || sessionStorage.getItem('calRideUser') || 'Employee',
-          passengerEmail: sessionStorage.getItem('calRideUserEmail') || (sessionStorage.getItem('calRideUser')?.includes('@') ? sessionStorage.getItem('calRideUser') : '')
+          passengerEmail: sessionStorage.getItem('calRideUserEmail') || (sessionStorage.getItem('calRideUser')?.includes('@') ? sessionStorage.getItem('calRideUser') : ''),
+          passengerId: sessionStorage.getItem('calRideVendorId') || ''
         })
       });
 

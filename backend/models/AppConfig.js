@@ -46,10 +46,6 @@ const appConfigSchema = new mongoose.Schema({
     type: String,
     default: 'support@calems.com'
   },
-  bookingsEmail: {
-    type: String,
-    default: 'bookings@calems.com'
-  },
   emailNotifications: {
     type: Boolean,
     default: true
@@ -62,8 +58,17 @@ const appConfigSchema = new mongoose.Schema({
   announcements: [announcementSchema],
   rules: [ruleSchema],
   modulePrefs: {
-    type: mongoose.Schema.Types.Mixed,
+    type: Map,
+    of: mongoose.Schema.Types.Mixed,
     default: {}
+  },
+  bookingIdPrefix: {
+    type: String,
+    default: 'BK-'
+  },
+  bookingIdStart: {
+    type: Number,
+    default: 1000
   }
 }, { timestamps: true });
 

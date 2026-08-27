@@ -32,7 +32,6 @@ const supportTicketSchema = new mongoose.Schema({
   },
   category: {
     type: String,
-    enum: ['Support Ticket', 'Feedback & Suggestion', 'Compliance & Safety', 'Incident Report'],
     default: 'Support Ticket'
   },
   subject: {

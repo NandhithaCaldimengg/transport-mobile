@@ -123,6 +123,7 @@ const AppContent = () => {
           paymentMethod: 'Salary Deduction',
           passengerName: sessionStorage.getItem('calRideUser') || 'Employee',
           passengerEmail: sessionStorage.getItem('calRideUserEmail') || (sessionStorage.getItem('calRideUser')?.includes('@') ? sessionStorage.getItem('calRideUser') : ''),
+          passengerId: sessionStorage.getItem('calRideVendorId') || '',
           selectedSeat: selectedSeats.join(', ')
         })
       });

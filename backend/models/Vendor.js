@@ -6,6 +6,10 @@ const vendorSchema = new mongoose.Schema({
     required: true,
     default: 'ems_transport'
   },
+  emsTenantId: {
+    type: String,
+    default: ''
+  },
   name: {
     type: String,
     required: true

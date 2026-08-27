@@ -1,0 +1,218 @@
+=== MONGOOSE BOOKINGS DIAGNOSTICS ===
+
+Database: ems_transport_caldim
+- BookingId: BK-1023
+  passengerName: "Preethi S"
+  passengerEmail: "undefined"
+  passengerId: "undefined"
+  emsTenantId: "caldim"
+  status: "upcoming"
+  driverAcceptance: "pending"
+  assignedDriver: "null"
+  createdAt: Mon Aug 24 2026 10:22:55 GMT+0530 (India Standard Time)
+
+- BookingId: BK-1022
+  passengerName: "nandhitharajunp@gmail.com"
+  passengerEmail: "undefined"
+  passengerId: "undefined"
+  emsTenantId: "caldim"
+  status: "canceled"
+  driverAcceptance: "accepted"
+  assignedDriver: "6a7b23362538cbb3795eef61"
+  createdAt: Sat Aug 22 2026 10:20:29 GMT+0530 (India Standard Time)
+
+- BookingId: BK-1021
+  passengerName: "nandhitharajunp@gmail.com"
+  passengerEmail: "undefined"
+  passengerId: "undefined"
+  emsTenantId: "caldim"
+  status: "canceled"
+  driverAcceptance: "accepted"
+  assignedDriver: "6a7b23362538cbb3795eef61"
+  createdAt: Sat Aug 22 2026 10:15:00 GMT+0530 (India Standard Time)
+
+- BookingId: BK-1020
+  passengerName: "vignesh@caldimengg.in"
+  passengerEmail: "undefined"
+  passengerId: "undefined"
+  emsTenantId: "caldim"
+  status: "canceled"
+  driverAcceptance: "pending"
+  assignedDriver: "null"
+  createdAt: Sat Aug 22 2026 10:14:03 GMT+0530 (India Standard Time)
+
+- BookingId: BK-1015
+  passengerName: "Preethi S"
+  passengerEmail: "undefined"
+  passengerId: "undefined"
+  emsTenantId: "caldim"
+  status: "pickedup"
+  driverAcceptance: "accepted"
+  assignedDriver: "6a7b23362538cbb3795eef61"
+  createdAt: Fri Aug 21 2026 16:37:17 GMT+0530 (India Standard Time)
+
+- BookingId: BK-1014
+  passengerName: "Preethi S"
+  passengerEmail: "undefined"
+  passengerId: "undefined"
+  emsTenantId: "caldim"
+  status: "pickedup"
+  driverAcceptance: "accepted"
+  assignedDriver: "6a7b23362538cbb3795eef61"
+  createdAt: Thu Aug 20 2026 18:04:29 GMT+0530 (India Standard Time)
+
+Database: ems_transport_calems
+Database: ems_transport
+=== CANDIDATE PREETHI S ===
+{
+  "_id": "6a75666d45e29dd3a62e60ce",
+  "tenantId": "caldim",
+  "emailId": "nandhitharajunp@gmail.com",
+  "emailID": "preethi@gmail.com",
+  "employeeId": "EMP-0004",
+  "password": "Caldim@2026",
+  "firstName": "Preethi",
+  "lastName": "S",
+  "phone": "7402490139",
+  "uanNumber": "",
+  "officialEmail": "nandhitharajunp@gmail.com",
+  "aadhaarCardNumber": "",
+  "panCardNumber": "",
+  "photo": "",
+  "dob": "",
+  "presentAddress": {
+    "addressLine1": "India",
+    "addressLine2": "",
+    "city": "",
+    "state": "",
+    "country": ""
+  },
+  "permanentAddress": {
+    "addressLine1": "",
+    "addressLine2": "",
+    "city": "",
+    "country": "India",
+    "state": "",
+    "postalCode": ""
+  },
+  "nickname": "",
+  "gender": "",
+  "maritalStatus": "",
+  "employmentType": "",
+  "employeeStatus": "Resigned",
+  "workPhone": "",
+  "extension": "",
+  "seatingLocation": "",
+  "dateOfExit": "",
+  "aboutMe": "",
+  "tags": "",
+  "experience": "",
+  "location": "",
+  "sourceOfHire": "",
+  "title": "",
+  "skillSet": "",
+  "currentSalary": "",
+  "monthlyCTC": 0,
+  "department": "testing",
+  "designation": "",
+  "higherQualification": "",
+  "offerLetter": "",
+  "additionalInformation": "",
+  "tentativeJoiningDate": "",
+  "onboardingStatus": "Not Triggered",
+  "joiningDate": "2026-08-01",
+  "currentCompanyDetails": "",
+  "bankDetails": {
+    "accountName": "",
+    "accountNumber": "",
+    "bankName": "",
+    "ifscCode": "",
+    "branchName": ""
+  },
+  "education": [
+    {
+      "schoolName": "",
+      "degreeDiploma": "",
+      "fieldOfStudy": "",
+      "dateOfCompletion": "",
+      "additionalNotes": "",
+      "_id": "6a75666d45e29dd3a62e60cf"
+    }
+  ],
+  "experienceList": [
+    {
+      "occupation": "",
+      "company": "",
+      "summary": "",
+      "duration": "",
+      "currentlyWorkHere": "No",
+      "_id": "6a75666d45e29dd3a62e60d0"
+    }
+  ],
+  "uid": "",
+  "role": "EMPLOYEE",
+  "managerId": null,
+  "projectManagerId": null,
+  "teamLeadId": null,
+  "skills": [],
+  "technicalSkills": [],
+  "softSkills": [],
+  "certifications": [],
+  "currentProjects": [],
+  "previousProjects": [],
+  "awards": [],
+  "careerInterests": "",
+  "languages": [],
+  "linkedin": "",
+  "github": "",
+  "portfolio": "",
+  "resumeUrl": "",
+  "resignation": {
+    "status": "Not Submitted",
+    "reason": "",
+    "lastWorkingDate": "",
+    "suggestions": "",
+    "approvalHistory": []
+  },
+  "permissions": {
+    "Home": true,
+    "Employee": true,
+    "Onboarding": true,
+    "EmployeeInfo": true,
+    "LeaveTracker": true,
+    "Attendance": true,
+    "TimeTracker": true,
+    "Performance": true,
+    "Files": true,
+    "EmployeeEngagement": true,
+    "HRLetters": true,
+    "Travel": true,
+    "Tasks": true,
+    "Compensation": true,
+    "General": true,
+    "Offboarding": true,
+    "Engagement": true
+  },
+  "agreedToLatestTC": false,
+  "onlineStatus": "Offline",
+  "reportingManager": null,
+  "mfaEnabled": false,
+  "mfaSecret": null,
+  "backupCodes": [],
+  "mfaAttempts": 0,
+  "mfaLockoutTime": null,
+  "customFieldValues": {
+    "custom_1785934574305": "",
+    "custom_1785934596400": "",
+    "custom_1785935693243": ""
+  },
+  "customEarnings": [],
+  "customDeductions": [],
+  "dependents": [],
+  "createdAt": "2026-08-07T05:00:29.771Z",
+  "updatedAt": "2026-08-07T05:00:29.771Z",
+  "lastActive": "2026-08-21T13:26:43.394Z",
+  "__v": 0,
+  "isOnline": false,
+  "lastSeenAt": "2026-08-21T13:26:43.394Z"
+}

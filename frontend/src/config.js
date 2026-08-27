@@ -2,7 +2,7 @@
  * Central Configuration for API Base URL
  * Automatically switches between Local Development and Production (Vercel -> Render)
  */
-export const DEFAULT_BACKEND_URL = 'https://caldimproducts.com/transport';
+export const DEFAULT_BACKEND_URL = 'http://localhost:5002';
 
 const isLocalHost = typeof window !== 'undefined' && (
   window.location.hostname === 'localhost' ||

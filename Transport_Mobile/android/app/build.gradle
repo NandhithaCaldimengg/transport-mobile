@@ -79,6 +79,15 @@ android {
 
     namespace "com.transport_mobile"
 
+    splits {
+        abi {
+            enable true
+            reset()
+            include "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+            universalApk false
+        }
+    }
+
     externalNativeBuild {
         cmake {
             buildStagingDirectory "C:/tmp/TM_cxx"

@@ -1,0 +1,4 @@
+
+Image Name                     PID Session Name        Session#    Mem Usage
+========================= ======== ================ =========== ============
+language_server_windows_x    13708 Console                    1    336,416 K

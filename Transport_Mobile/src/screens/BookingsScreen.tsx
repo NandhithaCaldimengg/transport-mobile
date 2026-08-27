@@ -63,6 +63,7 @@ export const BookingsScreen = () => {
   const [userId, setUserId] = useState('');
   const [userName, setUserName] = useState('');
   const [userEmail, setUserEmail] = useState('');
+  const [emsTenantId, setEmsTenantId] = useState('');
   const [vendors, setVendors] = useState<any[]>([]);
   const [drivers, setDrivers] = useState<any[]>([]);
   const [actionLoading, setActionLoading] = useState(false);
@@ -125,9 +126,17 @@ export const BookingsScreen = () => {
       if (userStr) {
         const u = JSON.parse(userStr);
         currentRole = u.role || await AsyncStorage.getItem('userRole') || 'passenger';
-        setUserId(u.id || u.vendorId || u.driverId || u._id || '');
-        setUserName(u.name || u.email || 'Passenger');
-        setUserEmail(u.email || '');
+        const rawEmail = u.email || '';
+        const sanitizedEmail = (rawEmail !== 'undefined' && rawEmail !== 'null') ? rawEmail : '';
+        const rawUserId = u.id || u.vendorId || u.driverId || u._id || '';
+        const sanitizedUserId = (rawUserId !== 'undefined' && rawUserId !== 'null') ? rawUserId : '';
+        const rawTenantId = u.tenantId || '';
+        const sanitizedTenantId = (rawTenantId !== 'undefined' && rawTenantId !== 'null') ? rawTenantId : '';
+
+        setUserId(sanitizedUserId);
+        setUserName(u.name || sanitizedEmail || 'Passenger');
+        setUserEmail(sanitizedEmail);
+        setEmsTenantId(sanitizedTenantId);
       } else {
         currentRole = await AsyncStorage.getItem('userRole') || 'passenger';
       }
@@ -459,6 +468,10 @@ export const BookingsScreen = () => {
       const selectedDateTime = new Date(year, month - 1, day, hours, minutes, 0);
 
       const headers = await getAuthHeaders();
+      const cleanEmail = (userEmail && userEmail !== 'undefined' && userEmail !== 'null') ? userEmail : '';
+      const cleanUserId = (userId && userId !== 'undefined' && userId !== 'null') ? userId : '';
+      const cleanTenantId = (emsTenantId && emsTenantId !== 'undefined' && emsTenantId !== 'null') ? emsTenantId : '';
+
       const res = await fetch(`${API}/bookings`, {
         method: 'POST',
         headers,
@@ -469,9 +482,12 @@ export const BookingsScreen = () => {
           vehicleType: vehicles.find(v => v._id === selectedVehicle)?.type || 'sedan',
           selectedSeat: `Seat ${selectedSeat}`,
           instructions: instructions,
-          passengerName: userName,
-          passengerEmail: userEmail,
+          passengerName: userEmail || userName,
+          passengerEmail: cleanEmail,
+          passengerId: cleanUserId,
           passengerRole: userRole,
+          emsTenantId: cleanTenantId,
+          passengers: 1,
           status: 'upcoming'
         })
       });

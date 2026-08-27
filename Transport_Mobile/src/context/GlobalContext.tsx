@@ -159,11 +159,22 @@ export const GlobalProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     try {
       const stored = await AsyncStorage.getItem('user');
-      const passengerName = stored ? JSON.parse(stored).name : 'Employee';
+      const tenant = await AsyncStorage.getItem('tenant');
+      const token = await AsyncStorage.getItem('token');
+      const u = stored ? JSON.parse(stored) : {};
+
+      const passengerName = u.name || u.email || 'Employee';
+      const passengerEmail = (u.email && u.email !== 'undefined' && u.email !== 'null') ? u.email : '';
+      const passengerId = (u.id || u.vendorId || u.driverId || u._id || '');
+      const emsTenantId = u.tenantId || tenant || '';
+
+      const headers: any = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      if (emsTenantId) headers['x-tenant-id'] = emsTenantId;
 
       const response = await fetch(`${API}/bookings`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           pickup: bookingDetails.departure,
           destination: bookingDetails.destination,
@@ -173,6 +184,9 @@ export const GlobalProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           price: 25,
           paymentMethod: 'Salary Deduction',
           passengerName: passengerName,
+          passengerEmail: passengerEmail,
+          passengerId: passengerId,
+          emsTenantId: emsTenantId,
           selectedSeat: selectedSeats.join(', ')
         })
       });
