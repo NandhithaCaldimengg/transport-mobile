@@ -1,6 +1,15 @@
 pluginManagement { includeBuild("../node_modules/@react-native/gradle-plugin") }
 plugins { id("com.facebook.react.settings") }
-extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand() }
+extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand(["cmd", "/c", "node", new File(settingsDir.parentFile, "node_modules/react-native/cli.js").absolutePath, "config"]) }
 rootProject.name = 'Transport_Mobile'
 include ':app'
 includeBuild('../node_modules/@react-native/gradle-plugin')
+
+gradle.beforeProject { project ->
+    project.plugins.withId("com.android.application") {
+        project.android.externalNativeBuild.cmake.buildStagingDirectory = project.file("C:/tmp/cxx/${project.name}")
+    }
+    project.plugins.withId("com.android.library") {
+        project.android.externalNativeBuild.cmake.buildStagingDirectory = project.file("C:/tmp/cxx/${project.name}")
+    }
+}
